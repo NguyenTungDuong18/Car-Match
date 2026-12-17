@@ -108,9 +108,8 @@
         document.querySelector("#unity-container").className = "unity-mobile";
         canvas.className = "unity-mobile";
 
-        // To lower canvas resolution on mobile devices to gain some
-        // performance, uncomment the following line:
-        // config.devicePixelRatio = 1;
+        // Car Match: điện thoại (iPhone ratio = 3 -> vẽ gấp 9 lần điểm ảnh) giới hạn ratio tối đa 2 cho nhẹ; máy tính giữ nguyên.
+        config.devicePixelRatio = Math.min(window.devicePixelRatio, 2);
 
 
       } else {
