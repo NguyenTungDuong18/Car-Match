@@ -1,0 +1,20 @@
+{
+  "id": 2,
+  "name": "Khởi động",
+  "width": 5,
+  "height": 5,
+  "bankSize": 7,
+  "isTutorial": false,
+  "tutorialSteps": [],
+  "cars": [
+    { "x": 2, "y": 1, "dir": "Up", "length": 3, "color": "Blue" },
+    { "x": 2, "y": 0, "dir": "Left", "length": 2, "color": "Red" },
+    { "x": 1, "y": 4, "dir": "Left", "length": 2, "color": "Yellow" },
+    { "x": 0, "y": 2, "dir": "Up", "length": 2, "color": "Red" },
+    { "x": 3, "y": 1, "dir": "Right", "length": 2, "color": "Yellow" },
+    { "x": 1, "y": 1, "dir": "Up", "length": 2, "color": "Blue" },
+    { "x": 3, "y": 4, "dir": "Right", "length": 2, "color": "Blue" },
+    { "x": 0, "y": 1, "dir": "Down", "length": 2, "color": "Red" },
+    { "x": 4, "y": 3, "dir": "Left", "length": 2, "color": "Yellow" }
+  ]
+}

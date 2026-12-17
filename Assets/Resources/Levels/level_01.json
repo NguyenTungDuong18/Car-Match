@@ -1,0 +1,24 @@
+{
+  "id": 1,
+  "name": "Làm quen",
+  "width": 4,
+  "height": 5,
+  "bankSize": 7,
+  "isTutorial": true,
+  "tutorialSteps": [
+    { "text": "Chạm xe đỏ", "hint": "path", "highlightCar": 0, "pointAt": "car", "lockToHighlight": true, "barrierX": 0, "barrierY": 0, "advanceOn": "exit", "praise": "Giỏi lắm!" },
+    { "text": "Xe xanh bị chặn!", "hint": "blocked", "highlightCar": 3, "pointAt": "car", "lockToHighlight": true, "barrierX": 0, "barrierY": 0, "advanceOn": "blocked", "praise": "Đúng rồi!" },
+    { "text": "Dọn đường nào!", "hint": "path", "highlightCar": 1, "pointAt": "car", "lockToHighlight": true, "barrierX": 0, "barrierY": 0, "advanceOn": "exit", "praise": "Tốt lắm!" },
+    { "text": "Gom 3 xe cùng màu", "hint": "match3", "highlightCar": 2, "pointAt": "car", "lockToHighlight": true, "barrierX": 0, "barrierY": 0, "advanceOn": "match", "praise": "Tuyệt vời!" },
+    { "panel": true, "text": "Đầy 7 ô là thua", "hint": "bankFull", "highlightCar": -1, "pointAt": "none", "lockToHighlight": false, "barrierX": 0, "barrierY": 0, "advanceOn": "none", "praise": "" },
+    { "panel": true, "text": "Dọn hết xe để thắng!", "hint": "", "highlightCar": -1, "pointAt": "none", "lockToHighlight": false, "barrierX": 0, "barrierY": 0, "advanceOn": "none", "praise": "" }
+  ],
+  "cars": [
+    { "x": 0, "y": 0, "dir": "Right", "length": 2, "color": "Red" },
+    { "x": 2, "y": 3, "dir": "Down",  "length": 2, "color": "Red" },
+    { "x": 3, "y": 3, "dir": "Up",    "length": 2, "color": "Red" },
+    { "x": 0, "y": 2, "dir": "Right", "length": 2, "color": "Blue" },
+    { "x": 1, "y": 4, "dir": "Left",  "length": 2, "color": "Blue" },
+    { "x": 3, "y": 1, "dir": "Up",    "length": 2, "color": "Blue" }
+  ]
+}

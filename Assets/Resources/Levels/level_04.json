@@ -1,0 +1,31 @@
+{
+  "id": 4,
+  "name": "Ngã tư",
+  "width": 6,
+  "height": 6,
+  "bankSize": 7,
+  "isTutorial": false,
+  "tutorialSteps": [],
+  "cars": [
+    { "x": 0, "y": 2, "dir": "Right", "length": 2, "color": "Orange" },
+    { "x": 1, "y": 5, "dir": "Left", "length": 2, "color": "Red" },
+    { "x": 4, "y": 0, "dir": "Left", "length": 2, "color": "Blue" },
+    { "x": 0, "y": 1, "dir": "Down", "length": 2, "color": "Green" },
+    { "x": 4, "y": 1, "dir": "Up", "length": 2, "color": "Yellow" },
+    { "x": 3, "y": 1, "dir": "Up", "length": 2, "color": "Orange" },
+    { "x": 5, "y": 1, "dir": "Down", "length": 2, "color": "Red" },
+    { "x": 2, "y": 0, "dir": "Left", "length": 2, "color": "Red" },
+    { "x": 2, "y": 2, "dir": "Down", "length": 2, "color": "Green" },
+    { "x": 4, "y": 3, "dir": "Up", "length": 3, "color": "Blue" },
+    { "x": 5, "y": 2, "dir": "Up", "length": 2, "color": "Yellow" },
+    { "x": 5, "y": 4, "dir": "Up", "length": 2, "color": "Green" },
+    { "x": 0, "y": 4, "dir": "Down", "length": 2, "color": "Orange" },
+    { "x": 2, "y": 5, "dir": "Right", "length": 2, "color": "Blue" },
+    { "x": 1, "y": 4, "dir": "Right", "length": 2, "color": "Yellow" }
+  ],
+  "obstacles": [
+    { "x": 2, "y": 3, "opensAfter": 2 },
+    { "x": 3, "y": 3, "opensAfter": 2 },
+    { "x": 1, "y": 1, "opensAfter": 0 }
+  ]
+}

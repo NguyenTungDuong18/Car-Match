@@ -1,0 +1,48 @@
+# Đề bài, không đẩy lên GitHub
+*.pdf
+
+# Unity
+/[Ll]ibrary/
+/[Tt]emp/
+/[Oo]bj/
+/[Ll]ogs/
+/[Uu]ser[Ss]ettings/
+/[Bb]uild/
+/[Bb]uilds/
+/[Mm]emoryCaptures/
+/[Rr]ecordings/
+*.csproj
+*.sln
+*.slnx
+*.suo
+*.user
+*.pidb
+*.booproj
+*.unityproj
+*.svd
+*.pdb
+*.mdb
+*.opendb
+*.VC.db
+sysinfo.txt
+*.apk
+*.aab
+*.unitypackage
+
+# IDE
+.vs/
+.idea/
+.vscode/
+.utmp/
+*.DotSettings.user
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Quy dinh rieng cho Claude Code, khong nop
+CLAUDE.md
+
+# Tai lieu rieng cho AI (ban do code), khong nop
+CLAUDE.local.md
+.ai/

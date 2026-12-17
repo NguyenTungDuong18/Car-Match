@@ -1,0 +1,31 @@
+{
+  "id": 3,
+  "name": "Rào chắn",
+  "width": 5,
+  "height": 6,
+  "bankSize": 7,
+  "isTutorial": true,
+  "tutorialSteps": [
+    { "text": "Rào chắn đường!", "hint": "blocked", "highlightCar": 0, "pointAt": "car", "lockToHighlight": true, "barrierX": 0, "barrierY": 0, "advanceOn": "blocked", "praise": "Đúng rồi!" },
+    { "panel": true, "text": "Rào mở sau 1 bộ", "hint": "barrier", "highlightCar": -1, "pointAt": "none", "lockToHighlight": false, "barrierX": 0, "barrierY": 0, "advanceOn": "none", "praise": "" },
+    { "text": "Gom 1 bộ để mở rào", "hint": "barrier", "highlightCar": -1, "pointAt": "barrier", "lockToHighlight": false, "barrierX": 2, "barrierY": 2, "advanceOn": "barrier", "praise": "Rào đã mở!" },
+    { "panel": true, "text": "Dọn hết xe để thắng!", "hint": "", "highlightCar": -1, "pointAt": "none", "lockToHighlight": false, "barrierX": 0, "barrierY": 0, "advanceOn": "none", "praise": "" }
+  ],
+  "cars": [
+    { "x": 4, "y": 2, "dir": "Left", "length": 2, "color": "Red" },
+    { "x": 4, "y": 3, "dir": "Left", "length": 2, "color": "Yellow" },
+    { "x": 4, "y": 1, "dir": "Down", "length": 2, "color": "Yellow" },
+    { "x": 2, "y": 3, "dir": "Up", "length": 2, "color": "Yellow" },
+    { "x": 1, "y": 0, "dir": "Right", "length": 2, "color": "Red" },
+    { "x": 0, "y": 1, "dir": "Right", "length": 2, "color": "Red" },
+    { "x": 0, "y": 2, "dir": "Up", "length": 2, "color": "Green" },
+    { "x": 4, "y": 5, "dir": "Down", "length": 2, "color": "Blue" },
+    { "x": 3, "y": 1, "dir": "Down", "length": 2, "color": "Blue" },
+    { "x": 0, "y": 4, "dir": "Up", "length": 2, "color": "Green" },
+    { "x": 2, "y": 5, "dir": "Left", "length": 2, "color": "Green" },
+    { "x": 1, "y": 2, "dir": "Up", "length": 2, "color": "Blue" }
+  ],
+  "obstacles": [
+    { "x": 2, "y": 2, "opensAfter": 1 }
+  ]
+}

@@ -1,0 +1,5 @@
+hand.png: tutorial pointer hand.
+Source icon: "pan_tool_alt" (filled, rounded) from Google Material Symbols,
+https://github.com/google/material-design-icons (file symbols/web/pan_tool_alt/materialsymbolsrounded/pan_tool_alt_fill1_48px.svg)
+License: Apache License 2.0 (https://www.apache.org/licenses/LICENSE-2.0) - commercial use allowed, no attribution required in-game.
+Modification: rasterized to 512px PNG, white fill + dark outline + soft shadow added. Fingertip pivot = (0.323, 0.915) of the image.

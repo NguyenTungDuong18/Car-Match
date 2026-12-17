@@ -1,0 +1,95 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 97c62c34484f344438b0898ebf0c5358, type: 3}
+  m_Name: GameConfig
+  m_EditorClassIdentifier: CarMatch.Game::CarMatch.Game.GameConfig
+  cellSize: 1
+  tileHeight: 0.06
+  floorMargin: 0.35
+  floorThickness: 0.3
+  carWidthRatio: 0.78
+  carLengthGap: 0.14
+  carHeight: 0.45
+  cabinHeight: 0.25
+  exitStartSpeed: 4
+  exitAcceleration: 45
+  bankMaxSpeed: 60
+  bankCarScale: 0.62
+  roadSpeed: 18
+  turnRadius: 0.6
+  cornerSpeed: 10
+  parkSpeed: 1.5
+  parkDecel: 40
+  bankShiftTime: 0.17
+  fxMaxParticles: 60
+  dustColor: {r: 0.72, g: 0.68, b: 0.6, a: 0.6}
+  smokeColor: {r: 0.6, g: 0.57, b: 0.53, a: 0.5}
+  launchPitch: 6
+  launchPitchTime: 0.15
+  launchDustCount: 3
+  smokeInterval: 0.09
+  smokeSize: 0.14
+  smokeLife: 0.4
+  maxRoll: 8
+  rollFullRate: 400
+  parkPitch: 4
+  parkBounce: 0.08
+  parkRingRadius: 0.7
+  parkRingDuration: 0.35
+  sparkCount: 6
+  matchWaveRadius: 1.6
+  matchWaveDuration: 0.4
+  blockedSpeed: 9
+  blockedBounceDistance: 0.12
+  blockedReturnDuration: 0.3
+  blockerShakeAmount: 0.07
+  blockerShakeDuration: 0.3
+  bankSlotSpacing: 0.6
+  bankOffsetFromBoard: 0.8
+  matchPopDuration: 0.4
+  matchPopScale: 1.35
+  burstCount: 8
+  resultDelay: 0.3
+  cameraPitch: 55
+  cameraFov: 32
+  cameraPadding: 0.5
+  hudReserve: 150
+  tutorialReserve: 230
+  bottomReserve: 40
+  shadowDistance: 30
+  palette:
+  - name: Red
+    color: {r: 0.93, g: 0.2, b: 0.22, a: 1}
+  - name: Blue
+    color: {r: 0.2, g: 0.45, b: 0.96, a: 1}
+  - name: Green
+    color: {r: 0.22, g: 0.78, b: 0.34, a: 1}
+  - name: Yellow
+    color: {r: 1, g: 0.84, b: 0.15, a: 1}
+  - name: Purple
+    color: {r: 0.62, g: 0.34, b: 0.9, a: 1}
+  - name: Orange
+    color: {r: 1, g: 0.52, b: 0.08, a: 1}
+  - name: Pink
+    color: {r: 1, g: 0.5, b: 0.76, a: 1}
+  - name: Cyan
+    color: {r: 0.1, g: 0.85, b: 0.9, a: 1}
+  - name: White
+    color: {r: 0.96, g: 0.96, b: 0.96, a: 1}
+  - name: Brown
+    color: {r: 0.55, g: 0.32, b: 0.15, a: 1}
+  backgroundColor: {r: 0.74, g: 0.85, b: 0.93, a: 1}
+  cabinColor: {r: 0.14, g: 0.19, b: 0.27, a: 1}
+  headlightColor: {r: 1, g: 0.97, b: 0.8, a: 1}
+  highlightColor: {r: 1, g: 0.9, b: 0.15, a: 1}
+  baseMaterial: {fileID: 2100000, guid: bb231690f26c0ee4392aa19d41151349, type: 2}
+  fxMaterial: {fileID: 2100000, guid: 7e3a91c4d5b24f6aa81c0d9e2f4b6a13, type: 2}
