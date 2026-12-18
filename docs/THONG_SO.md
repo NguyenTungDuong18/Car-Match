@@ -82,11 +82,31 @@ Màn 1 cố ý không thể thua vì nó là màn hướng dẫn: mình muốn n
 | Màn 3 sang 4 | Thêm màu thứ 5, 3 rào (2 rào mở sau 2 bộ, 1 tường vĩnh viễn), lưới 6x6 | Mật độ 86.11%. Thua ngẫu nhiên 19.9% lên 47.5% |
 | Màn 4 sang 5 | Màu thứ 6, lưới 6x7, 18 xe, 3 rào (mở sau 1, sau 2, vĩnh viễn) | Mật độ 88.1%. Thua ngẫu nhiên 79%. Lần đầu "tham lam id nhỏ nhất" thua |
 
-Cách mình tạo màn 2-5: sinh bằng tìm kiếm ngẫu nhiên (mã Python mô phỏng luật, không nằm trong repo), rồi mới đưa vào JSON và xác nhận bằng `LevelSolver` và test `AllLevels_AreValid_AndSolvable`. Mình chọn các mốc kích thước, số màu, số rào theo ý đồ "tăng dần", rồi giữ lại màn nào giải được và có tỉ lệ thua tăng dần. Mình không có lý do ghi lại cho từng kích thước lưới cụ thể (4x5, 5x5, 5x6, 6x6, 6x7): đó là **[Cảm giác]**, chọn để lưới vừa màn hình điện thoại dọc.
+Cách mình tạo màn 2-5: sinh bằng tìm kiếm ngẫu nhiên (đoạn Python mô phỏng luật), rồi đưa vào JSON và xác nhận bằng `LevelSolver` và test `AllLevels_AreValid_AndSolvable`. Việc này giờ làm bằng công cụ trong Editor: menu **Car Match > Tạo màn mới** (sinh màn theo khoảng độ khó, tự kiểm giải được, hiện số liệu, lưu `level_NN.json`; thông số của nó ở mục "Bộ sinh màn" ngay dưới). Mình chọn các mốc kích thước, số màu, số rào theo ý đồ "tăng dần", rồi giữ lại màn nào giải được và có tỉ lệ thua tăng dần. Mình không có lý do ghi lại cho từng kích thước lưới cụ thể (4x5, 5x5, 5x6, 6x6, 6x7): đó là **[Cảm giác]**, chọn để lưới vừa màn hình điện thoại dọc.
 
 ### Điểm yếu của thước đo (nói thẳng)
 
-`MinPeakBank` chỉ là 3, 4, 4, 4, 4: gần như phẳng, nên nó không tách được màn 2 với màn 5. Độ khó thật nằm ở chuyện tìm đúng thứ tự chạm, mà chỉ số "thua ngẫu nhiên" mới thấy rõ (0, 0, 19.9, 47.5, 79). Mình chưa đo số lời giải thắng của từng màn, nên chưa có thước đo "bao nhiêu phần trăm thứ tự là đúng".
+`MinPeakBank` (3, 4, 4, 4, 4) chỉ là số xe tối thiểu phải cùng nằm trong bãi, dùng để biết bãi còn dư bao nhiêu chỗ và 3 sao có khả thi không; nó không phải thước đo độ khó chính. Độ khó tăng ở lưới, số xe, số màu, rào, mật độ và nằm ở chuyện tìm đúng thứ tự chạm, mà chỉ số "thua ngẫu nhiên" thấy rõ (0, 0, 19.9, 47.5, 79). Mình chưa đo số lời giải thắng của từng màn, nên chưa có thước đo "bao nhiêu phần trăm thứ tự là đúng".
+
+
+### Bộ sinh màn (`LevelGenerator.cs`, cửa sổ `LevelGeneratorWindow.cs`)
+
+Dùng để tạo màn mới ngay tại chỗ. Cách chạy: đặt xe ngẫu nhiên, đặt rào và tường vào ô trống, lọc bằng `LevelValidator`, giải "lỏng" (bãi vô hạn) để loại sớm màn chắc chắn không giải được, đo tỉ lệ thua ngẫu nhiên, và chỉ gọi `LevelSolver.Solve` khi ứng viên gần khoảng độ khó hơn ứng viên tốt nhất đang giữ. Ứng viên đầu tiên có tỉ lệ thua nằm trong khoảng thì được chọn. Hết số lượt mà chưa có thì lấy ứng viên giải được gần khoảng nhất và ghi `Note`. Cùng seed thì ra cùng màn.
+
+| Thông số | Giá trị | Mục đích | Vì sao / đổi thì sao | Sửa ở đâu |
+|---|---|---|---|---|
+| `maxAttempts` | 400 lượt thử | Giới hạn thời gian sinh | **[Cảm giác]**: đủ cho cả 3 preset với seed 1 (đo: "giống màn 3" khoảng 50 ms, "giống màn 5" khoảng 0,7-0,8 s, "khó hơn màn 5" khoảng 1-1,2 s), mà không để cửa sổ đứng lâu khi cấu hình quá chật. Tăng nếu hay gặp `Note` "không đạt khoảng" | `Generate(..., maxAttempts)`, cửa sổ truyền 400 |
+| `LossGames` / `LossSeed` | 200 ván, seed 12345 | Đo tỉ lệ thua ngẫu nhiên của mỗi ứng viên | **[Suy ra]**: giống mặc định của `LevelSolver.RandomLossRate`; với 200 ván sai số khoảng 3-4 điểm phần trăm (sqrt(0,25/200)), đủ để xếp vào khoảng rộng 15-30 điểm. `LEVEL_STATS.md` đo 1000 ván nên số lệch vài điểm | `LevelGenerator.LossGames`, `LossSeed` |
+| `SolveNodes` | 200000 nút | Cầu chì cho `LevelSolver.Solve` | **[Suy ra]**: bằng ngân sách mà test `AllLevels_AreValid_AndSolvable` dùng, 5 màn có sẵn đều nằm trong đó. Ứng viên vượt ngân sách bị bỏ như không giải được | `LevelGenerator.SolveNodes` |
+| Giải lỏng (`RelaxedSolvable`) | `bankSize = 1000` | Loại sớm màn kẹt cứng | **[Suy ra]**: nếu không thắng nổi dù bãi vô hạn thì chắc chắn không thắng với bãi 7; thắng được thì vẫn phải qua `Solve` thật. Mục đích là đỡ tốn thời gian giải DFS | `LevelGenerator.RelaxedSolvable` |
+| `LayoutRetries` / `PlaceTries` | 300 / 80 | Nhét xe vào lưới | **[Cảm giác]**: xe buýt đặt trước cho dễ nhét; nếu lưới quá chật thì trả `null` và lượt thử đó tính là thất bại | `LevelGenerator` (hằng đầu file) |
+| `opensAfter` của rào | 1 hoặc 2 (ngẫu nhiên, không vượt tổng số bộ) | Rào mở được | **[Suy ra]**: giống màn 3-5 (rào mở sau 1 và sau 2 bộ); tường vĩnh viễn là `opensAfter = 0` | `TryLayout` |
+| Khoảng mặc định | thua ngẫu nhiên 30-70 % | Màn "vừa" | **[Cảm giác]**: nằm giữa màn 3 (19,9 %) và màn 5 (79 %) | `LevelGeneratorWindow.lossMin/lossMax` |
+| Preset "Giống màn 3" | lưới 5x6, 4 màu, 0 buýt, 1 rào, 0 tường, 10-40 % | Tạo màn cùng cỡ màn 3 | **[Đo]**: màn 3 thật thua 19,9 % (1000 ván), nằm trong khoảng | `LevelGeneratorWindow.OnGUI` |
+| Preset "Giống màn 5" | lưới 6x7, 6 màu, 1 buýt, 2 rào, 1 tường, 50-85 % | Tạo màn cùng cỡ màn 5 | **[Đo]**: màn 5 thật thua 79 %, nằm trong khoảng; bản sinh seed 1 ra thua khoảng 81 % | như trên |
+| Preset "Khó hơn màn 5" | lưới 7x7, 6 màu, 2 buýt, 2 rào, 1 tường, 80-95 % | Màn khó hơn màn 5 | **[QĐ]**: khảo sát cho thấy người thật thấy màn 5 dễ nên cần màn đòi hỏi suy nghĩ hơn. **[Đo]**: seed 1 ra thua khoảng 93 % và cả cách chơi tham lam cũng thua. **[Cảm giác]** cho con số 95 % ở cận trên. Người thật có thể vẫn thắng dễ vì không chạm bừa | như trên |
+
+Giới hạn cần nói thẳng: tỉ lệ thua ngẫu nhiên không đo được độ khó với người thật (mục "Điểm yếu của thước đo" ở trên và mục 9).
 
 ---
 
@@ -291,7 +311,7 @@ Trên WebGL, trình duyệt chỉ cho phát tiếng sau lần chạm đầu tiê
 | Giới hạn tìm kiếm của solver | 200000 nút (`Solve`), 500000 nút (`MinPeakBank`) | Không treo khi màn quá khó | **[Cảm giác]**: đủ cho 5 màn hiện có (cả 5 giải được trong giới hạn). Màn lớn hơn nhiều có thể vượt và trả `-1` | `LevelSolver` |
 | Đồ hoạ trên điện thoại | bóng cứng, độ phân giải bóng thấp, MSAA tắt | Nhẹ hơn cho điện thoại, kể cả WebGL trên trình duyệt di động | **[QĐ]** mình báo game càng chơi càng lag và lag hơn trên điện thoại (nhật ký AI, dòng 12). Chỉ bật khi `Application.isMobilePlatform`; máy tính không đổi | `GameController.Awake` |
 | Độ phân giải vẽ WebGL trên điện thoại | `devicePixelRatio` tối đa 2 | Màn hình di động có tỉ lệ pixel 3 trở lên, vẽ hết thì nặng | **[Cảm giác]**: 2 vừa nét vừa nhẹ; mình chưa đo FPS với 1 hay 3 | `Assets/WebGLTemplates/CarMatch/index.html` |
-| Số test | 59 EditMode, 63 PlayMode (52 chạy logic + 11 chụp ảnh) | | Đếm bằng grep thuộc tính `[Test]`/`[UnityTest]` trong `Assets/Tests` | |
+| Số test | 66 EditMode, 63 PlayMode (52 chạy logic + 11 chụp ảnh) | | Đếm bằng grep thuộc tính `[Test]`/`[UnityTest]` trong `Assets/Tests` | |
 
 Một điều cần nói rõ: chưa có phép đo FPS trên điện thoại thật. Các biện pháp nhẹ máy (trần hạt, bóng, MSAA, devicePixelRatio) dựa trên hiểu biết chung về điện thoại và trên việc test đếm tài nguyên, không dựa trên số FPS đo được.
 
@@ -301,18 +321,17 @@ Một điều cần nói rõ: chưa có phép đo FPS trên điện thoại th�
 
 Những điều mình biết còn yếu, nói thẳng để không ai tin quá mức vào các con số ở trên:
 
-1. **Chỉ có một khảo sát nhỏ của 7 bạn bè, không phải thử nghiệm quy mô.** Mình cho 7 người quen chơi bản web rồi điền Google Form (5 máy tính, 2 thiết bị di động). Kết quả đếm được: 7/7 tải được (6/7 dưới 10 giây); 6/7 thắng hết 5 màn, 1/7 dừng ở màn 3; 5/7 chưa thua lần nào; về độ khó 3/7 "quá dễ", 3/7 "vừa phải", 1/7 "có một màn khó bất thường", 0/7 "tăng quá nhanh"; độ mượt (1-5) trung bình 30/7, tức khoảng 4,3 (5 người chấm 5, 1 người chấm 4, 1 người chấm 1, người này cũng là người báo lag khi chơi lâu). Mẫu nhỏ, không ngẫu nhiên, mình không biết mỗi người chơi bản build nào, nên đây là chỉ dấu chứ không phải thống kê. Mình không có dữ liệu thời gian chơi mỗi màn, số lần chạm bị chặn hay số sao của họ, và mình không gửi lại form sau khi sửa lag và bảng sao. Hệ quả cho các ngưỡng và độ khó: màn 5 máy đo thua 79 % khi chạm ngẫu nhiên nhưng 6/7 người thật thắng hết, nên nhận xét "khó" của mình ở trên là từ bộ giải tự động và dễ đánh giá quá cao độ khó với người thật (suy luận: người thật không chạm ngẫu nhiên và chạm bị chặn không bị phạt nên dò đường miễn phí; chưa đo).
-2. **Thước đo độ khó còn thô.** `MinPeakBank` gần như phẳng (3, 4, 4, 4, 4), nên cả 5 màn đều có thể đạt 3 sao và sao không tách được màn 2 với màn 5. Tỉ lệ thua ngẫu nhiên (0, 0, 19.9, 47.5, 79) hữu ích hơn nhưng mô tả người chơi chạm bừa, không phải người chơi thật. Mình chưa đếm số lời giải hay đo "độ rộng" của lời giải.
+1. **Chỉ có một khảo sát nhỏ của 7 bạn bè, không phải thử nghiệm quy mô.** Mình cho 7 người quen chơi bản web rồi điền Google Form (5 máy tính, 2 thiết bị di động). Kết quả đếm được: 7/7 tải được (6/7 dưới 10 giây); 6/7 thắng hết 5 màn, 1/7 dừng ở màn 3; 5/7 chưa thua lần nào; về độ khó 3/7 "quá dễ", 3/7 "vừa phải", 1/7 "có một màn khó bất thường", 0/7 "tăng quá nhanh"; độ mượt (1-5) trung bình 30/7, tức khoảng 4,3 (5 người chấm 5, 1 người chấm 4, 1 người chấm 1, người này cũng là người báo lag khi chơi lâu). Mẫu nhỏ, không ngẫu nhiên, tất cả chơi bản build đầu tiên (chưa có nhạc, chưa có bảng tiêu chí sao, chưa sửa lag), nên đây là chỉ dấu chứ không phải thống kê. Mình không có dữ liệu thời gian chơi mỗi màn, số lần chạm bị chặn hay số sao của họ, và mình không gửi lại form sau khi sửa lag và bảng sao. Hệ quả cho các ngưỡng và độ khó: màn 5 máy đo thua 79 % khi chạm ngẫu nhiên nhưng 6/7 người thật thắng hết, nên nhận xét "khó" của mình ở trên là từ bộ giải tự động và dễ đánh giá quá cao độ khó với người thật (suy luận: người thật không chạm ngẫu nhiên và chạm bị chặn không bị phạt nên dò đường miễn phí; chưa đo).
+2. **Thước đo độ khó chủ yếu là tỉ lệ thua ngẫu nhiên** (0, 0, 19.9, 47.5, 79): nó tăng đều theo màn nhưng mô tả người chơi chạm bừa, không phải người chơi thật. Mình chưa đếm số lời giải hay đo "độ rộng" của lời giải.
 3. **Màn 1 và 2 không thể thua** (do luật, xem mục 2). Hợp lý cho màn học, nhưng nghĩa là cảnh báo bãi sắp đầy chỉ xuất hiện từ màn 3.
 4. **Thành tựu "Ngăn nắp" chỉ đạt được ở màn 1.** `TidyMaxBank` là 3, nhưng `MinPeakBank` của màn 2-5 là 4. Mình chưa chỉnh số này hay đổi tiêu chí. Hướng sửa: nâng `TidyMaxBank` lên 4 hoặc tính theo từng màn.
 5. **Ngưỡng sao 5 và 2 chưa tinh chỉnh bằng dữ liệu.** Màn 2-5 chỉ dư đúng 1 xe so với mức tối thiểu để được sao 2, nên người chơi giỏi nhưng thiếu tập trung dễ mất sao 2. Khảo sát không đo được điều này (không hỏi số sao, chỉ có 2 góp ý về việc không hiểu luật sao), và vì 5/7 chưa thua lần nào và 3/7 thấy quá dễ, rất có thể ngưỡng đang dễ hơn mức mình muốn. Mình chưa chỉnh gì vì chưa có dữ liệu số sao.
 6. **Đa số thông số chuyển động và hiệu ứng là cảm giác.** Mình chơi thử và chỉnh đến khi thấy mượt. Chưa có so sánh có hệ thống nhiều giá trị, chưa thử trên nhiều loại điện thoại.
 7. **Âm thanh tự tổng hợp và chưa kiểm trên nhiều thiết bị.** Chưa đo độ to thật trên loa điện thoại hay tai nghe, chưa kiểm độ trễ phát tiếng trên WebGL. Mức -24 dBFS và các âm lượng mặc định có thể cần chỉnh.
-8. **Chữ bảng sao còn nhỏ khi điện thoại xoay ngang.** Hệ số phóng 1.45 chỉ áp cho màn dọc; ở màn ngang bảng dùng cỡ gốc (hàng 42 đơn vị Canvas). Tính ra ở 812x375 (Canvas co khoảng 0.38 lần) hàng chỉ cao khoảng 16 pixel thật, nên chữ nhỏ hơn nhiều so với màn dọc. Mình chưa sửa.
-9. **Chưa đo FPS trên điện thoại thật.** Biện pháp nhẹ máy là phòng ngừa, chưa phải kết quả đã đo.
-10. **Chưa có admin editor tạo màn trong game** (đã định từ đầu nhưng chưa làm). Thêm màn phải viết JSON; script sinh màn bằng tìm kiếm ngẫu nhiên không nằm trong repo.
+8. **Chưa đo FPS trên điện thoại thật.** Biện pháp nhẹ máy là phòng ngừa, chưa phải kết quả đã đo.
+9. **Chưa có trình tạo màn ngay trong game (bản web).** Công cụ **Car Match > Tạo màn mới** chỉ chạy trong Unity Editor.
 
-Điều mình sẽ làm tiếp nếu có thêm thời gian: gửi lại form cho cùng nhóm 7 người (kèm câu hỏi số lần thua và thời gian mỗi màn) để kiểm lag, bảng sao và chỉnh ngưỡng sao theo dữ liệu; đo FPS trên một vài điện thoại để đặt lại `fxMaxParticles` và kiểm các số ở nhóm hiệu năng; so vài mức `roadSpeed` và `bankCarScale` bằng tay với người chơi; sửa thành tựu "Ngăn nắp"; và cho bảng sao đọc rõ hơn khi xoay ngang.
+Điều mình sẽ làm tiếp nếu có thêm thời gian: gửi lại form cho cùng nhóm 7 người (kèm câu hỏi số lần thua và thời gian mỗi màn) để kiểm lag, bảng sao và chỉnh ngưỡng sao theo dữ liệu; đo FPS trên một vài điện thoại để đặt lại `fxMaxParticles` và kiểm các số ở nhóm hiệu năng; so vài mức `roadSpeed` và `bankCarScale` bằng tay với người chơi; và sửa thành tựu "Ngăn nắp".
 
 ---
 
