@@ -63,8 +63,8 @@ Assets/
   Materials/CarBase.mat                <- material gốc, mọi màu xe nhân bản từ đây
   Resources/UI/hand.png                <- ảnh bàn tay chỉ (Microsoft Fluent Emoji 3D "Backhand index pointing up", giấy phép MIT; nguồn + giấy phép ở `hand_LICENSE.txt`)
   Resources/UI/trophy.png              <- ảnh cúp thành tựu (Microsoft Fluent Emoji 3D "Trophy", giấy phép MIT, `trophy_LICENSE.txt`; cần `isReadable` bật để tạo bản xám)
-  Tests/EditMode/                      <- 66 test lõi (GameStateTests.cs, LevelTests.cs, BarrierTests.cs, AchievementTests.cs, LevelGeneratorTests.cs)
-  Tests/PlayMode/                      <- 63 test chơi thật trong scene (52 chạy + 11 ảnh; PlayModeTests.cs, UiScreenshotTests.cs, AudioTests.cs)
+  Tests/EditMode/                      <- 68 test lõi (GameStateTests.cs, LevelTests.cs, BarrierTests.cs, AchievementTests.cs, LevelGeneratorTests.cs)
+  Tests/PlayMode/                      <- 67 test chơi thật trong scene (56 chạy + 11 ảnh; PlayModeTests.cs, UiScreenshotTests.cs, AudioTests.cs)
 Art/Blender/vehicles.blend             <- nguồn Blender của Car/Bus
 Art/Blender/props.blend                <- nguồn Blender của rào chắn
 Art/Audio/make_sfx.py, make_music.py   <- script Python (numpy) TỔNG HỢP hiệu ứng và nhạc nền, ghi ra Assets/Resources/Audio
@@ -443,6 +443,10 @@ Bảng này nói SỬA Ở ĐÂU. Muốn biết VÌ SAO một con số đang có
 
 | Muốn chỉnh | Sửa ở | Field / ví dụ |
 |---|---|---|
+| Bộ nhớ WebGL, tên file build, chống trộn cache | `Assets/Editor/BuildScript.cs`, `ProjectSettings.asset` | `InitialMemoryMB`, `MaximumMemoryMB`, `nameFilesAsHashes` |
+| Tự tải lại khi mất đồ hoạ, canvas máy tính/iPad | `Assets/WebGLTemplates/CarMatch/index.html` | `webglcontextlost`, nhánh `/iPhone\|iPad\|iPod\|Android/` |
+| Thời gian khoá chạm xe sau khi chạm UI/nạp màn | `GameController.cs` | `TapLockAfterUi` (0,3 giây), `TapAtScreen` |
+| Chữ đếm trên bảng sao ("9+") | `StarPanel.cs` | `Shown(...)` |
 | Đồ hoạ trên điện thoại (bóng, MSAA) | `GameController.Awake`, nhánh `Application.isMobilePlatform` (true trên trình duyệt điện thoại ở WebGL; máy tính không đổi) | `QualitySettings.shadows = HardOnly`, `shadowResolution = Low`, `antiAliasing = 0`; tầm bóng chung cho mọi máy: `GameConfig.shadowDistance` |
 | Độ phân giải vẽ trên điện thoại (WebGL) | `Assets/WebGLTemplates/CarMatch/index.html` (nhánh mobile) | `config.devicePixelRatio = Math.min(window.devicePixelRatio, 2)`; đổi số 2 -> 1 để nhẹ hơn nữa (chữ UI mờ hơn); phải build lại WebGL |
 | Tốc độ xe chạy ra bãi chờ | `GameConfig.asset` (mục "Chuyển động xe") | `roadSpeed` (ô/giây, tối đa trên đường), `exitStartSpeed` + `exitAcceleration` (lúc vọt), `cornerSpeed` (khi cua), `parkSpeed` + `parkDecel` (giảm tốc vào ô). |
@@ -524,13 +528,22 @@ Build dùng template `Assets/WebGLTemplates/CarMatch` (`BuildScript` đặt `Pla
 
 Kết quả ở `Builds/WebGL` (không nén, nên đẩy thẳng lên GitHub Pages / itch.io không cần cấu hình server). Dòng `[BuildScript] WebGL: Succeeded ...` trong log ghi thời gian và dung lượng. Chạy thử cục bộ: `python -m http.server` trong thư mục đó (không mở file:// trực tiếp).
 
+**Cache, bộ nhớ và treo trình duyệt (bản web).**
+
+- `BuildScript` bật `nameFilesAsHashes`: file build có tên băm (`<hash>.wasm/.data/.framework.js/.loader.js`). Trước đây tên cố định, GitHub Pages cho trình duyệt giữ `.framework.js`/`.wasm` 10 phút (`max-age=600`) trong khi `.data` được kiểm tra lại -> sau khi đẩy bản mới có thể trộn bản cũ với bản mới và game chết lúc khởi động. Tên băm loại lỗi đó. Khi đẩy: dùng `robocopy <thư mục build> Builds\WebGL /E /XD .git` (KHÔNG `/MIR`) để các file băm cũ còn đó cho trang `index.html` cũ còn trong cache.
+- Bộ nhớ WebGL: khởi đầu 64 MB, tối đa 512 MB (trước 32/2048; 2048 MB dễ không cấp được vùng địa chỉ trên điện thoại 32 bit / iOS cũ). Nhạc nền hạ 22 kHz (`AudioImportSettings`). `BuildScript.InitialMemoryMB/MaximumMemoryMB` chỉnh các số này.
+- `index.html` (template): bắt `webglcontextlost` (trình duyệt thu hồi đồ hoạ khi thiếu RAM/khoá màn hình) rồi tự tải lại, tối đa 2 lần/60 giây, sau đó hiện nút "Tải lại trang"; lỗi khởi động xoá cache IndexedDB `UnityCache` và hiện banner; máy tính: canvas lấp cửa sổ; iPad (UA "Macintosh" + cảm ứng) đi nhánh di động.
+- `AudioManager`: kéo thanh âm lượng chỉ đặt cờ, 0,5 giây sau mới `PlayerPrefs.Save()` (trên WebGL mỗi lần Save ghi IndexedDB).
+- Mesh khối cơ bản lấy bằng `Prim.BuiltinMesh` (`Resources.GetBuiltinResource`), không dùng `GameObject.CreatePrimitive` vì build WebGL không có module vật lý -> báo lỗi thêm collider.
+- Test chống rác: `FrameGcAlloc_WhilePlaying_IsSmall` (đếm `GC.Alloc` mỗi frame bằng `Recorder`), `Soak_RepeatedPlay_NoResourceGrowth` (thêm mở/đóng Cài đặt, Thành tựu, đếm AudioClip).
+
 **Quy trình đẩy bản web (link chơi: https://nguyentungduong18.github.io/Car-Match/):**
 
 - `Builds/` nằm trong `.gitignore` của repo chính, nên bản build KHÔNG đi theo `git push` của project. `Builds/WebGL` là một **repo git riêng**, đang ở nhánh `gh-pages` (remote `origin` = `https://github.com/NguyenTungDuong18/Car-Match.git`), và GitHub Pages phục vụ nhánh này.
 - Sau khi build xong, vào thư mục đó và đẩy: `cd Builds/WebGL`, `git add -A`, `git commit -m "Cập nhật bản web"`, `git push`. Đợi khoảng một hai phút rồi mở link bằng cửa sổ ẩn danh để thấy bản mới (không bị cache).
 - Cẩn thận: `BuildPipeline.BuildPlayer` có thể xoá và ghi đè cả thư mục đầu ra, kể cả thư mục `.git` bên trong. Cách an toàn là build trên một bản sao project (ra thư mục build khác), rồi chép kết quả vào `Builds/WebGL` bằng `robocopy <build> Builds\WebGL /MIR /XD .git` (`/XD .git` để giữ nguyên lịch sử git của nhánh `gh-pages`), rồi mới `git add -A; git commit; git push` trong `Builds/WebGL`. Trước khi push, chạy `git status` trong thư mục đó cho chắc `.git` còn nguyên.
 
-### 8.3 EditMode test (66 test)
+### 8.3 EditMode test (68 test)
 
 **Cách nhanh (khuyên dùng khi Unity Editor đang mở):** `.ai\run_tests.ps1` chạy test trên BẢN SAO project nên không đụng Editor. Tự robocopy project sang bản sao (mặc định `%TEMP%\carmatch-mirror`, đổi bằng `-Mirror` hoặc biến `CARMATCH_MIRROR`), tự dựng lại `Main.unity` khi nguồn C# mới hơn, chặn chạy song song hai Unity batchmode (chờ cái kia xong), in tóm tắt + 5 test chậm nhất:
 
@@ -551,7 +564,7 @@ Cờ khác: `-Nographics`, `-Rebuild` (ép dựng lại scene). Mã thoát: 0 = 
 ```
 Mở `results.xml`, đầu file có `total / passed / failed`. Exit code 0 = tất cả pass. Gồm `GameStateTests.cs` (9 test luật: ra bãi, blocked, xe mới luôn đậu cuối bãi (`Bank_AlwaysAppendsAtEnd`), match, thắng, thua, clone...), `LevelTests.cs` (13 test: validator bắt lỗi, `Parse`, `level_01` hợp lệ và giải được bằng DFS) và `AchievementTests.cs` (20 test: mở đúng điều kiện và không mở lại, combo trong/ngoài 3 lượt chạm, rào, điều kiện thắng, `Reset`, ranh giới công thức sao, `MaxBank`, `Win_ClearAll_OnlyOnFinalLevel` ("Phá đảo" chỉ mở khi `isFinalLevel = true`), validator bắt `pointAt` sai / khoá thiếu xe / rào không tồn tại, JSON hướng dẫn cũ vẫn chạy, kịch bản màn 1 đi được tới thắng, màn 3 chỉ đúng rào; `Hint_MissingKeyIsNull_AndOldJsonStillValid` = thiếu key `hint` thì null và JSON cũ vẫn hợp lệ; `Level01_And03_Scripts_HaveExpectedHints_AndShortText` = màn 1 và 3 có đúng `hint` từng bước và chữ <= 6 từ; 4 test mới của bảng lớn: `Panel_MissingKey_IsFalse_AndConsecutivePanelStepsFormOneGroup` = thiếu key `panel` vẫn chạy và các bước panel liền nhau gộp một nhóm, `ClosePanel_SkipsWholeGroup_AndNextActionStepContinues` = `ClosePanel` nhảy qua hết nhóm và `IsFinished` chỉ đúng sau khi đóng bảng cuối, `IsFinished_OldStyleLastNonPanelStep_IsTrueAtLastStep`, `Level01_And03_PanelGroups_AreAsDesigned`) và `BarrierTests.cs` (17 test: rào chặn đường, rào mở đúng lúc, rào vĩnh viễn không mở, `Clone` độc lập, validator bắt rào sai, JSON cũ không có `obstacles`, `LevelSolver`, `MinPeakBank` (màn tự tạo có đáp án 4, màn rào vĩnh viễn trả -1), **mọi màn trong `Resources/Levels` hợp lệ và giải được**, màn 5 chơi tham lam thua, tỉ lệ thua ngẫu nhiên tăng từ màn 2 tới 5; test cuối in bảng độ khó ra Console) và `LevelGeneratorTests.cs` (7 test cho bộ sinh màn: `Generate_Like3_ValidAndSolvable`, `Generate_Like5_ValidAndSolvable`, `Generate_HarderThan5_ValidAndSolvable` (seed 1, phải đạt khoảng độ khó của preset, không có `Note`, hợp lệ, `LevelSolver.Solve` ra lời giải, mỗi lần sinh dưới 10 giây), `Generate_SameSeed_SameJson`, `ToJson_Parse_RoundTrips` (JSON đọc lại bằng `LevelLoader.Parse` hợp lệ, giữ số xe theo màu, buýt, tường), `Generate_ImpossibleInput_ErrorQuickly` (lưới 2x2 với 6 màu báo lỗi dưới 2 giây), `ToAscii_HasOneRowPerGridRow`).
 
-### 8.4 PlayMode test (63 test: 52 chạy + 11 ảnh)
+### 8.4 PlayMode test (67 test: 56 chạy + 11 ảnh)
 
 Test Runner > tab **PlayMode** > Run All, hoặc:
 
@@ -642,7 +655,7 @@ y=0  G0  G0> .   G1v  .
   ]
 ```
    Rào nằm ở ô trống (2,2), chặn đường xe 2 (xanh lá hàng y=2). Vào chơi: chạm xe 2 thì chạy tới sát rào rồi giật lùi, rào rung; số trên rào là 1. Lời giải mới (đã mô phỏng theo luật): **1, 0, 3, 4, 5, 2**: ba xe vàng ra trước, xoá bộ vàng thì rào mở (nâng lên, khói xanh) rồi xe 2 mới ra được. Chạy EditMode test `AllLevels_AreValid_AndSolvable`: PASS (`LevelSolver.Solve` tìm được lời giải). Rồi đổi `"opensAfter": 1` thành `0` (rào vĩnh viễn) và chạy lại: test FAIL với thông báo "Màn 6 không giải được", vì xe 2 kẹt mãi. Giải thích: `LevelSolver.Solve` (`Assets/Scripts/Core/LevelSolver.cs`) là DFS trên `GameState.Clone()`; rào là một phần trạng thái (`ClearedSets`, `Barriers`) nên solver tự hiểu rào. Trả `0` về `1` sau khi demo.
-9. **Chạy test.** (Khi Unity đang mở thì dùng `.ai\run_tests.ps1 -Mode EditMode` / `-Mode PlayMode`, mục 8.3.) Window > General > Test Runner > **EditMode** > Run All: 66 test pass (nhớ trả `level_06.json` về hợp lệ, hoặc xoá nó). Tab **PlayMode** > Run All: 52 test pass, 11 test ảnh hiện Ignored (do không đặt `CARMATCH_SHOTS_DIR`).
+9. **Chạy test.** (Khi Unity đang mở thì dùng `.ai\run_tests.ps1 -Mode EditMode` / `-Mode PlayMode`, mục 8.3.) Window > General > Test Runner > **EditMode** > Run All: 68 test pass (nhớ trả `level_06.json` về hợp lệ, hoặc xoá nó). Tab **PlayMode** > Run All: 52 test pass, 11 test ảnh hiện Ignored (do không đặt `CARMATCH_SHOTS_DIR`).
 10. **Đổi ngưỡng sao.** Chọn `Assets/Settings/GameConfig.asset`, mục "Khen thưởng": đổi `starMaxBank` từ 5 xuống 2, Play màn 1 làm theo kịch bản (bãi đông nhất 3 xe): bảng góc trên phải ghi "Bãi chờ tối đa 2 xe", dòng đó thành dấu X đỏ ngay khi bãi có 3 xe, thắng chỉ được 2 sao (1 + tiêu chí va chạm). Trả về 5 sau khi demo. Công thức: `RunStats.Stars` (`Assets/Scripts/Core/Achievements.cs`), test `StarFormula_EachStarOneCriterion`.
 11. **Đổi ngưỡng sao riêng cho một màn (JSON).** Mở `Assets/Resources/Levels/level_02.json`, thêm vào gần `"bankSize"` dòng `"starMaxBank": 3, "starMaxBlocked": 0,` rồi Play màn 2 (màn không hướng dẫn): bảng ghi "Bãi chờ tối đa 3 xe" và "Va chạm tối đa 0 lần", các màn khác vẫn dùng 5 và 2 của `GameConfig`. Chạm một xe bị chặn: dòng va chạm 1/0 thành X đỏ và mờ đi. Xoá 2 dòng sau khi demo. Code đọc ở `LevelData.starMaxBank/starMaxBlocked` (-1 = dùng `GameConfig`), `GameController.StarMaxBank/StarMaxBlocked`; test `StarThresholds_PerLevelOverride_FeedPanelAndWinStars`.
 12. **Xem số liệu các màn.** Mở `docs/LEVEL_STATS.md` (bảng tổng quan, bản đồ ASCII từng màn, solver, mọi field `GameConfig.asset`) và `docs/level_stats.csv` (mở bằng Excel). Giải thích số `MinPeakBank` (số xe ít nhất phải cùng có mặt trong bãi trên mọi lời giải) và tỉ lệ thua ngẫu nhiên. Xuất lại: menu **Car Match > Xuất số liệu màn** (dừng Play), xem `LEVEL_STATS.md` đổi giờ xuất. Thử sửa `opensAfter` trong một màn rồi xuất lại để thấy số đổi (trả lại sau demo). Code: `Assets/Editor/LevelStatsExporter.cs`, mục 8.5.

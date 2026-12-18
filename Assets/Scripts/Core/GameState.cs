@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using UnityEngine;
 
 namespace CarMatch.Core
@@ -82,13 +81,18 @@ namespace CarMatch.Core
 
         public Car GetCarAt(Vector2Int cell)
         {
-            foreach (var car in _board)
-                foreach (var c in car.Cells())
-                    if (c == cell) return car;
+            for (int i = 0; i < _board.Count; i++) if (_board[i].Occupies(cell)) return _board[i];
             return null;
         }
 
-        Car FindOnBoard(int id) => _board.FirstOrDefault(c => c.Id == id);
+        // Xe còn trên bàn theo id (null nếu đã rời bàn). Công khai cho GameController (gợi ý mỗi khung) khỏi dùng LINQ.
+        public Car BoardCar(int id)
+        {
+            for (int i = 0; i < _board.Count; i++) if (_board[i].Id == id) return _board[i];
+            return null;
+        }
+
+        Car FindOnBoard(int id) => BoardCar(id);
 
         // Tìm vật chặn đầu tiên trên đường (xe hoặc rào đang đóng). false nếu đường tới mép lưới trống.
         bool FindBlock(Car car, out Car blocker, out Vector2Int cell, out bool barrier)
@@ -114,7 +118,7 @@ namespace CarMatch.Core
 
         public TapResult TryTap(int carId)
         {
-            var r = new TapResult { StatusAfter = Status, BankOrderAfter = _bank.Select(c => c.Id).ToArray() };
+            var r = new TapResult { StatusAfter = Status, BankOrderAfter = BankIds() };
             if (Status != GameStatus.Playing) { r.Outcome = TapOutcome.GameOver; return r; }
 
             var car = FindOnBoard(carId);
@@ -133,10 +137,12 @@ namespace CarMatch.Core
             _bank.Add(car);
             r.BankIndex = idx;
 
-            if (_bank.Count(c => c.Color == car.Color) >= MatchCount)
+            int same = 0;
+            for (int i = 0; i < _bank.Count; i++) if (_bank[i].Color == car.Color) same++;
+            if (same >= MatchCount)
             {
-                r.Matched = _bank.Where(c => c.Color == car.Color).ToList();
-                _bank.RemoveAll(c => c.Color == car.Color);
+                for (int i = _bank.Count - 1; i >= 0; i--)
+                    if (_bank[i].Color == car.Color) { r.Matched.Insert(0, _bank[i]); _bank.RemoveAt(i); }   // giữ thứ tự trong bãi
                 ClearedSets++;
                 for (int i = _barriers.Count - 1; i >= 0; i--)
                     if (!_barriers[i].Permanent && ClearedSets >= _barriers[i].OpensAfter)
@@ -151,8 +157,16 @@ namespace CarMatch.Core
 
             r.Outcome = TapOutcome.Exited;
             r.StatusAfter = Status;
-            r.BankOrderAfter = _bank.Select(c => c.Id).ToArray();
+            r.BankOrderAfter = BankIds();
             return r;
+        }
+
+        int[] BankIds()
+        {
+            if (_bank.Count == 0) return Array.Empty<int>();
+            var ids = new int[_bank.Count];
+            for (int i = 0; i < ids.Length; i++) ids[i] = _bank[i].Id;
+            return ids;
         }
     }
 }

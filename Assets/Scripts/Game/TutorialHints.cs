@@ -109,8 +109,12 @@ namespace CarMatch.Game
             }
         }
 
+        bool cleared;   // GameController gọi Clear mỗi khung khi không có gợi ý: đã trống thì thôi
+
         public void Clear()
         {
+            if (cleared && badge != null) return;
+            cleared = true;
             Kind = ""; chevCount = 0; BadgeNumber = 0;
             foreach (var c in chevrons) c.gameObject.SetActive(false);
             if (cross != null) cross.gameObject.SetActive(false);
@@ -120,7 +124,7 @@ namespace CarMatch.Game
         // kind = path | blocked. Chevron i nằm ở pos[i] (toạ độ Canvas), xoay theo ang[i] (độ), cỡ `size`. Có X thì đặt ở crossAt.
         public void ShowRoute(string kind, IList<Vector2> pos, IList<float> ang, float size, bool hasCross, Vector2 crossAt)
         {
-            Kind = kind;
+            Kind = kind; cleared = false;
             if (badge != null) { badge.gameObject.SetActive(false); badgeTail.gameObject.SetActive(false); }
             chevCount = Mathf.Min(pos.Count, MaxChevrons); chevSize = size;
             while (chevrons.Count < chevCount)
@@ -145,7 +149,7 @@ namespace CarMatch.Game
         // Huy hiệu "n x 3 xe" tâm `pos` (toạ độ Canvas), thu theo `scale`; mũi nhọn nằm trên cạnh huy hiệu gần `pointAt` nhất (vị trí rào) và chỉ về phía đó.
         public void ShowBarrier(Vector2 pos, int setsLeft, Color carColor, Vector2 pointAt, float scale = 1f)
         {
-            Kind = "barrier"; chevCount = 0; BadgeNumber = Mathf.Max(0, setsLeft);
+            Kind = "barrier"; cleared = false; chevCount = 0; BadgeNumber = Mathf.Max(0, setsLeft);
             foreach (var c in chevrons) c.gameObject.SetActive(false);
             cross.gameObject.SetActive(false);
             badge.gameObject.SetActive(true); badgeTail.gameObject.SetActive(true);

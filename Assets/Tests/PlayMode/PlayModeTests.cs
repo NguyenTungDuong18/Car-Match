@@ -1047,6 +1047,55 @@ namespace CarMatch.Tests
             yield return WaitUntil(() => gc.UI.Reward.ToastsShownTotal == 2, 5f, "Toast thứ hai sau khi toast đầu ẩn");
         }
 
+        // Chạm nhanh "Màn tiếp"/"Chơi lại": lần chạm sau rơi xuống bàn và ăn nhầm xe của màn mới -> khoá chạm bàn 0.3s sau khi nạp màn / chạm UI.
+        [UnityTest]
+        public IEnumerator TapThroughGuard_ScreenTapRightAfterLevelLoad_IsIgnored_ThenWorks()
+        {
+            Assert.IsTrue(gc.LoadLevel(1)); yield return null;   // màn 2: không hướng dẫn
+            CarView pick = null;
+            foreach (var v in Object.FindObjectsByType<CarView>(FindObjectsSortMode.None)) if (gc.State.CanExit(v.Id)) { pick = v; break; }
+            Assert.NotNull(pick, "Màn 2 phải có xe ra được ngay");
+            var sp = (Vector2)gc.MainCamera.WorldToScreenPoint(pick.transform.position + Vector3.up * 0.2f);
+            Assert.IsTrue(gc.TapLocked, "Vừa nạp màn phải đang khoá chạm bàn");
+            Assert.IsFalse(gc.TapAtScreen(sp));
+            Assert.AreEqual(0, gc.State.Bank.Count, "Chạm trong lúc khoá không được làm xe đi");
+            yield return new WaitForSecondsRealtime(0.45f);
+            Assert.IsFalse(gc.TapLocked);
+            Assert.IsTrue(gc.TapAtScreen(sp), "Hết khoá thì chạm bàn hoạt động");
+            Assert.AreEqual(1, gc.State.Bank.Count);
+        }
+
+        // Số lần chạm bị chặn không có trần: bảng sao ghi "9+" thay vì "41/2" (tràn đè nhãn).
+        [UnityTest]
+        public IEnumerator StarPanel_LargeBlockedCount_ShowsNinePlus_AndFitsPanel()
+        {
+            Assert.IsTrue(gc.LoadLevel(1)); yield return null;
+            gc.Stats.BlockedTaps = 41; gc.Stats.MaxBank = 3;
+            yield return Frames(3);
+            Assert.AreEqual("9+/" + gc.StarMaxBlocked, gc.UI.Stars.Count(2));
+            Assert.AreEqual("3/" + gc.StarMaxBank, gc.UI.Stars.Count(1));
+            Assert.IsTrue(gc.UI.Stars.LabelsFit);
+        }
+
+        // Toast thành tựu không đè thanh HUD / ruy băng khi bảng Thắng đang hiện: trượt từ đáy lên.
+        [UnityTest]
+        public IEnumerator Toast_WhileWinPanelVisible_SlidesFromBottom()
+        {
+            Assert.IsTrue(gc.LoadLevel(Row(92, 7, "Red", "Red", "Red"))); yield return null;
+            yield return TapAll(3);
+            yield return WaitUntil(() => gc.UI.IsWinVisible, 6f, "Bảng thắng");
+            gc.UI.Reward.ClearAll();
+            gc.UI.Reward.Toast(Achievements.All[0]);
+            yield return WaitUntil(() => gc.UI.Reward.ToastVisible, 3f, "Toast");
+            Assert.IsTrue(gc.UI.Reward.ToastFromBottom);
+            gc.UI.Reward.ClearAll();
+            gc.ShowLobby(); yield return null;
+            Assert.IsTrue(gc.LoadLevel(1)); yield return null;
+            gc.UI.Reward.Toast(Achievements.All[0]);
+            yield return WaitUntil(() => gc.UI.Reward.ToastVisible, 3f, "Toast khi đang chơi");
+            Assert.IsFalse(gc.UI.Reward.ToastFromBottom, "Đang chơi toast vẫn ở thanh HUD phía trên");
+        }
+
         [UnityTest]
         public IEnumerator Stars_FollowFormula_EachStarOneCriterion()
         {
@@ -1628,14 +1677,18 @@ namespace CarMatch.Tests
 
         // ----- Chơi lâu không rò tài nguyên (game từng lag dần: mesh gộp của static batching không bao giờ bị huỷ) -----
 
-        static readonly string[] SoakNames = { "Mesh", "Material", "Texture2D", "Sprite", "GameObject", "Fx.Alive" };
+        static readonly string[] SoakNames = { "Mesh", "Material", "Texture2D", "Sprite", "GameObject", "AudioClip", "Fx.Alive" };
 
         static int[] SoakSnapshot() => new[]
         {
             Resources.FindObjectsOfTypeAll<Mesh>().Length, Resources.FindObjectsOfTypeAll<Material>().Length,
             Resources.FindObjectsOfTypeAll<Texture2D>().Length, Resources.FindObjectsOfTypeAll<Sprite>().Length,
-            Resources.FindObjectsOfTypeAll<GameObject>().Length, Fx.Alive,
+            Resources.FindObjectsOfTypeAll<GameObject>().Length, Resources.FindObjectsOfTypeAll<AudioClip>().Length, Fx.Alive,
         };
+
+        // Bộ nhớ (chỉ ghi log, không assert: GC không tất định): native (Unity) + managed.
+        static string SoakMemory() =>
+            $"nativeAlloc={UnityEngine.Profiling.Profiler.GetTotalAllocatedMemoryLong() / 1048576f:F1}MB monoUsed={UnityEngine.Profiling.Profiler.GetMonoUsedSizeLong() / 1048576f:F1}MB gcTotal={System.GC.GetTotalMemory(false) / 1048576f:F1}MB";
 
         // Đợi hiệu ứng (khói, pop chữ, hạt, toast) tắt hết + vài khung để Destroy chờ được xử lý.
         IEnumerator SoakSettle()
@@ -1667,6 +1720,9 @@ namespace CarMatch.Tests
                 yield return WaitIdle();
             }
             gc.ShowLobby(); yield return null;
+            gc.UI.Settings.Open(); yield return null; gc.UI.Settings.MusicSlider.value = 0.2f + 0.1f * (round % 5); gc.UI.Settings.Close();   // bảng Cài đặt mở/đóng + kéo thanh trượt
+            gc.UI.ShowAchievements(); yield return null; gc.UI.ShowAchievements(); yield return null;                                          // bảng Thành tựu dựng hàng mỗi lần mở
+            gc.ShowLobby(); yield return null;
         }
 
         [UnityTest, Timeout(900000)]
@@ -1676,18 +1732,91 @@ namespace CarMatch.Tests
             for (int r = 0; r < Warmup; r++) yield return SoakRound(r);   // 1 vòng đủ 5 màn: tạo hết thứ cache lười (sprite UI, mesh dùng chung...)
             yield return SoakSettle();
             var baseline = SoakSnapshot();
-            var log = new System.Text.StringBuilder("[SOAK] " + string.Join(" | ", SoakNames) + "\n[SOAK] baseline: " + string.Join(" | ", baseline));
+            var log = new System.Text.StringBuilder("[SOAK] " + string.Join(" | ", SoakNames) + "\n[SOAK] baseline: " + string.Join(" | ", baseline) + " | " + SoakMemory());
             for (int r = 0; r < Rounds; r++)
             {
                 yield return SoakRound(Warmup + r);
                 yield return SoakSettle();
-                log.Append("\n[SOAK] after round " + (r + 1) + ": " + string.Join(" | ", SoakSnapshot()));
+                log.Append("\n[SOAK] after round " + (r + 1) + ": " + string.Join(" | ", SoakSnapshot()) + " | " + SoakMemory());
             }
             var end = SoakSnapshot();
             Debug.Log(log.ToString());
             for (int i = 0; i < end.Length; i++)
                 Assert.LessOrEqual(end[i] - baseline[i], 0, $"{SoakNames[i]} tăng {baseline[i]} -> {end[i]} sau {Rounds} vòng chơi (rò tài nguyên)\n{log}");
             Assert.AreEqual(0, Fx.Alive, "Còn hạt FX sống sau khi yên");
+        }
+
+        // ----- Cấp phát GC mỗi khung khi chơi bình thường (đường nóng không được sinh rác: điện thoại/WebGL giật + phình bộ nhớ) -----
+
+        // Đếm byte cấp phát qua heap Mono: mỗi khung cộng phần heap TĂNG so với khung trước (khung có GC thu hồi làm heap giảm thì bỏ qua khung đó).
+        // GC.GetAllocatedBytesForCurrentThread không chạy trên runtime của Unity, GarbageCollector.GCMode không đặt được trong Editor.
+        // Thêm Recorder "GC.Alloc" (đếm số lần cấp phát của khung trước, chính xác, không bị làm tròn theo khối 32 KB của heap): dùng để kiểm ngưỡng.
+        long allocPrev, allocAcc, allocCount;
+        UnityEngine.Profiling.Recorder allocRec;
+        void AllocReset() { allocRec ??= UnityEngine.Profiling.Recorder.Get("GC.Alloc"); allocRec.enabled = true; allocAcc = 0; allocCount = 0; allocPrev = System.GC.GetTotalMemory(false); }
+        void AllocSample() { long n = System.GC.GetTotalMemory(false); if (n > allocPrev) allocAcc += n - allocPrev; allocPrev = n; allocCount += allocRec.sampleBlockCount; }
+
+        // Trung bình byte cấp phát mỗi khung trong n khung liên tiếp.
+        IEnumerator MeasureAlloc(int frames, System.Action<float, float> result)
+        {
+            yield return null;
+            AllocReset();
+            for (int i = 0; i < frames; i++) { yield return null; AllocSample(); }
+            result(allocAcc / (float)frames, allocCount / (float)frames);
+        }
+
+        [UnityTest, Timeout(300000)]
+        public IEnumerator FrameGcAlloc_WhilePlaying_IsSmall() { yield return FrameGcAllocBody(); }
+
+        IEnumerator FrameGcAllocBody()
+        {
+            float idleB = 0, idleN = 0, hintB = 0, hintN = 0, uiB = 0, uiN = 0;
+            var es = UnityEngine.EventSystems.EventSystem.current;
+            if (es != null) es.enabled = false;   // Input module của Unity UI tự sinh rác mỗi khung (không phải code game): tắt để đo đúng phần của mình
+            const int Window = 400;
+
+            // 0) nền của chính khung đo (vòng lặp test + Recorder tự cấp phát vài lần mỗi khung): đo khi GameController tắt rồi trừ đi
+            float floorB = 0, floorN = 0;
+            gc.enabled = false; yield return new WaitForSecondsRealtime(0.3f);
+            yield return MeasureAlloc(Window, (b, n) => { floorB = b; floorN = n; });
+            gc.enabled = true;
+
+            // 1) màn 2 (không hướng dẫn), bàn yên
+            Assert.IsTrue(gc.LoadLevel(1)); yield return WaitIdle(); yield return new WaitForSecondsRealtime(0.6f);   // đợi hoạt ảnh vào màn (pop-in 0.22s theo giờ thật) xong rồi mới đo trạng thái ổn định
+            yield return MeasureAlloc(Window, (b, n) => { idleB = b; idleN = n; });
+
+            // 2) màn 1 hướng dẫn: ngón tay + gợi ý đường đi chạy mỗi khung
+            Assert.IsTrue(gc.LoadLevel(0)); yield return new WaitForSecondsRealtime(0.6f);
+            Assert.IsNotNull(gc.Tutorial.Current);
+            yield return MeasureAlloc(Window, (b, n) => { hintB = b; hintN = n; });
+
+            // 3) xe chạy / vào bãi / nổ / hạt FX: chạm lần lượt, đo suốt lúc xe còn chuyển động
+            Assert.IsTrue(gc.LoadLevel(2)); yield return Frames(10);
+            yield return PassTutorialLock();
+            var sol = LevelSolver.Solve(gc.State);
+            Assert.IsNotNull(sol);
+            int frames = 0; AllocReset();
+            for (int i = 0; i < 6 && i < sol.Count; i++)
+            {
+                SkipPanel(); gc.TapCar(sol[i]);
+                yield return null; allocPrev = System.GC.GetTotalMemory(false);   // bỏ khung chạm (tạo TapResult/MatchGroup một lần)
+                for (int f = 0; f < 600 && !gc.IsIdle; f++) { yield return null; AllocSample(); frames++; }
+            }
+            float driveB = allocAcc / (float)Mathf.Max(1, frames), driveN = allocCount / (float)Mathf.Max(1, frames);
+
+            // 4) bảng Cài đặt đang mở (UI hoạt ảnh xong)
+            gc.ShowLobby(); yield return Frames(5);
+            gc.UI.Settings.Open(); yield return new WaitForSecondsRealtime(0.6f);
+            yield return MeasureAlloc(Window, (b, n) => { uiB = b; uiN = n; });
+            gc.UI.Settings.Close();
+            if (es != null) es.enabled = true;
+
+            idleN -= floorN; hintN -= floorN; driveN -= floorN; uiN -= floorN;
+            Debug.Log($"[ALLOC] số lần cấp phát GC mỗi khung của game (đã trừ nền {floorN:F2}): bàn yên={idleN:F2}; hướng dẫn={hintN:F2}; xe chạy ({frames} khung)={driveN:F2}; bảng cài đặt={uiN:F2}. Byte/khung thô (làm tròn khối 32 KB): nền={floorB:F0} yên={idleB:F0} hd={hintB:F0} chạy={driveB:F0} cài đặt={uiB:F0}");
+            Assert.LessOrEqual(idleN, 0.3f, "Bàn yên không được cấp phát mỗi khung");
+            Assert.LessOrEqual(hintN, 0.3f, "Hướng dẫn (ngón tay + gợi ý) không được cấp phát mỗi khung");
+            Assert.LessOrEqual(driveN, 2f, "Xe chạy/nổ cấp phát quá nhiều mỗi khung");
+            Assert.LessOrEqual(uiN, 0.3f, "Bảng Cài đặt đang mở không được cấp phát mỗi khung");
         }
 
         // Ảnh xe hơi (2 ô) + xe buýt (3 ô) đủ 4 hướng, đủ 4 màu x3. Chạy bằng -testCategory Screenshots.

@@ -208,6 +208,7 @@ namespace CarMatch.Game
             ui.Reward.ClearTransient(); ui.Guide.Hide();
             tutorial = level.isTutorial && level.tutorialSteps.Length > 0 ? new TutorialRunner(level.tutorialSteps) : null;
             idleTimer = 0f; resultShown = false;
+            tapLockUntil = Time.unscaledTime + TapLockAfterUi;
 
             float reserve = config.hudReserve + (tutorial != null ? config.tutorialReserve : 0f);
             ui.Stars.Begin(StarMaxBank, StarMaxBlocked);
@@ -478,7 +479,8 @@ namespace CarMatch.Game
             block = default; blocker = null; isBarrier = false;
             while (cell.x >= 0 && cell.x < State.Width && cell.y >= 0 && cell.y < State.Height)
             {
-                foreach (var b in State.Barriers) if (b.Cell == cell) { block = cell; isBarrier = true; return true; }
+                var bars = State.Barriers;   // IReadOnlyList: for (không foreach) để không cấp phát enumerator mỗi ô mỗi khung
+                for (int i = 0; i < bars.Count; i++) if (bars[i].Cell == cell) { block = cell; isBarrier = true; return true; }
                 blocker = State.GetCarAt(cell);
                 if (blocker != null) { block = cell; return true; }
                 free.Add(cell); cell += step;
@@ -489,7 +491,7 @@ namespace CarMatch.Game
         // Màu cho hình minh hoạ: a = xe được chỉ (không có thì xe đầu tiên trên bàn), b = vật chặn (xe), barrier = vật chặn là rào.
         void ResolveHintColors(TutorialStep step, out Color a, out Color b, out bool barrier)
         {
-            var hc = State?.BoardCars.FirstOrDefault(c => c.Id == step.highlightCar);
+            var hc = State?.BoardCar(step.highlightCar);
             a = hc != null ? config.GetColor(hc.Color) : State != null && State.BoardCars.Count > 0 ? config.GetColor(State.BoardCars[0].Color) : UiTheme.Gold;
             b = UiTheme.Gray; barrier = false;
             if (hc != null && step.hint == "blocked" && ScanFront(hc, frontCells, out _, out var bl, out bool isB))
@@ -537,14 +539,14 @@ namespace CarMatch.Game
                 var cell = new Vector2Int(step.barrierX, step.barrierY);
                 var bv = BarrierAt(cell);
                 bool found = false; BarrierInfo info = default;
-                foreach (var b in State.Barriers) if (b.Cell == cell) { info = b; found = true; }
+                for (int i = 0; i < State.Barriers.Count; i++) if (State.Barriers[i].Cell == cell) { info = State.Barriers[i]; found = true; }
                 if (bv == null || !found) { hints.Clear(); return; }
                 ResolveHintColors(step, out var col, out _, out _);
                 PlaceBarrierBadge(WorldToCanvas(bv.transform.position + Vector3.up * 0.5f), State.SetsLeft(info), col);
                 return;
             }
             if (step.hint != "path" && step.hint != "blocked") { hints.Clear(); return; }
-            var car = State.BoardCars.FirstOrDefault(c => c.Id == step.highlightCar);
+            var car = State.BoardCar(step.highlightCar);
             if (car == null) { hints.Clear(); return; }
             bool blocked = ScanFront(car, frontCells, out var bc, out _, out _);
             var dir = Directions.Step(car.Dir);
@@ -644,12 +646,21 @@ namespace CarMatch.Game
                 for (int i = 0; i < Input.touchCount; i++)
                 {
                     var t = Input.GetTouch(i);
-                    if (t.phase == TouchPhase.Began && !PointerOverUi(t.fingerId)) TapAt(t.position);
+                    if (t.phase != TouchPhase.Began) continue;
+                    if (PointerOverUi(t.fingerId)) tapLockUntil = Time.unscaledTime + TapLockAfterUi; else TapAtScreen(t.position);
                 }
             }
-            else if (Input.GetMouseButtonDown(0) && !PointerOverUi(-1))
-                TapAt(Input.mousePosition);
+            else if (Input.GetMouseButtonDown(0))
+            {
+                if (PointerOverUi(-1)) tapLockUntil = Time.unscaledTime + TapLockAfterUi; else TapAtScreen(Input.mousePosition);
+            }
         }
+
+        // Chạm nhanh liên tiếp vào nút UI ("Màn tiếp", "Chơi lại"): nút đổi màn xong thì lần chạm kế tiếp rơi xuống bàn và ăn nhầm một xe của màn mới.
+        // Khoá chạm xe 0.3 giây (giờ thật) sau mỗi lần chạm trúng UI và sau mỗi lần nạp màn. Chỉ áp cho chạm màn hình thật; TapCar (test, mã) không bị khoá.
+        const float TapLockAfterUi = 0.3f;
+        float tapLockUntil;
+        public bool TapLocked => Time.unscaledTime < tapLockUntil;
 
         static bool PointerOverUi(int fingerId)
         {
@@ -658,12 +669,16 @@ namespace CarMatch.Game
             return fingerId < 0 ? es.IsPointerOverGameObject() : es.IsPointerOverGameObject(fingerId);
         }
 
-        void TapAt(Vector2 screenPos)
+        // Chạm vào bàn tại toạ độ màn hình. false = bị khoá (vừa chạm UI / vừa nạp màn) hoặc không trúng xe.
+        public bool TapAtScreen(Vector2 screenPos)
         {
+            if (TapLocked) return false;
             var ray = mainCamera.ScreenPointToRay(screenPos);
-            if (!Physics.Raycast(ray, out var hit, 200f)) return;
+            if (!Physics.Raycast(ray, out var hit, 200f)) return false;
             var v = hit.collider.GetComponentInParent<CarView>();
-            if (v != null) TapCar(v.Id);
+            if (v == null) return false;
+            TapCar(v.Id);
+            return true;
         }
     }
 }

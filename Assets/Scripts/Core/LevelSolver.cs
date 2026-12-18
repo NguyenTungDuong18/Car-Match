@@ -15,17 +15,17 @@ namespace CarMatch.Core
         // Giải tiếp từ một trạng thái đang chơi (không đổi `start`); dùng cho test đã chạm vài xe theo hướng dẫn.
         public static List<int> Solve(GameState start, int maxNodes = 200000)
         {
-            var seen = new HashSet<string>();
+            var seen = new HashSet<StateKey>();
             var path = new List<int>();
             int nodes = 0;
-            return Dfs(start.Clone(), seen, path, ref nodes, maxNodes) ? path : null;
+            return Dfs(start.Clone(), new KeyMaker(), seen, path, ref nodes, maxNodes) ? path : null;
         }
 
-        static bool Dfs(GameState s, HashSet<string> seen, List<int> path, ref int nodes, int maxNodes)
+        static bool Dfs(GameState s, KeyMaker km, HashSet<StateKey> seen, List<int> path, ref int nodes, int maxNodes)
         {
             if (s.Status == GameStatus.Won) return true;
             if (s.Status == GameStatus.Lost) return false;
-            if (++nodes > maxNodes || !seen.Add(Key(s))) return false;
+            if (++nodes > maxNodes || !seen.Add(km.Make(s))) return false;
 
             var moves = new List<(int prio, int id, GameState next)>();
             foreach (var car in s.BoardCars)
@@ -38,20 +38,51 @@ namespace CarMatch.Core
             foreach (var m in moves.OrderBy(m => m.prio).ThenBy(m => m.id))
             {
                 path.Add(m.id);
-                if (Dfs(m.next, seen, path, ref nodes, maxNodes)) return true;
+                if (Dfs(m.next, km, seen, path, ref nodes, maxNodes)) return true;
                 path.RemoveAt(path.Count - 1);
             }
             return false;
         }
 
         // Khoá trạng thái: tập xe còn trên bàn + thứ tự MÀU trong bãi + số bộ đã xóa (quyết định rào).
-        static string Key(GameState s)
+        // Dạng số: bitmask id xe (id < 64) + mỗi màu trong bãi 4 bit (tối đa 15 xe / 14 màu) + số bộ: không tạo chuỗi, băm nhanh, ít RAM hơn nhiều (DFS giữ hàng trăm nghìn khoá).
+        // Vượt giới hạn (hiếm: màn > 64 xe...) thì rơi về chuỗi `slow` như trước: vẫn chính xác, chỉ chậm hơn.
+        readonly struct StateKey : IEquatable<StateKey>
         {
-            var sb = new StringBuilder();
-            foreach (var c in s.BoardCars.OrderBy(c => c.Id)) sb.Append(c.Id).Append(',');
-            sb.Append('|');
-            foreach (var c in s.Bank) sb.Append(c.Color).Append(',');
-            return sb.Append('|').Append(s.ClearedSets).ToString();
+            readonly ulong board, bank; readonly int sets; readonly string slow;
+            public StateKey(ulong board, ulong bank, int sets, string slow) { this.board = board; this.bank = bank; this.sets = sets; this.slow = slow; }
+            public bool Equals(StateKey o) => board == o.board && bank == o.bank && sets == o.sets && slow == o.slow;
+            public override bool Equals(object obj) => obj is StateKey k && Equals(k);
+            public override int GetHashCode() => slow != null ? slow.GetHashCode() : unchecked((int)((board * 0x9E3779B97F4A7C15UL ^ bank * 0xC2B2AE3D27D4EB4FUL) >> 32) + sets);
+        }
+
+        sealed class KeyMaker
+        {
+            readonly Dictionary<string, int> colors = new Dictionary<string, int>();   // tên màu -> 1..14
+
+            public StateKey Make(GameState s)
+            {
+                ulong board = 0, bank = 0; bool fast = s.Bank.Count <= 15;
+                var cars = s.BoardCars;
+                for (int i = 0; i < cars.Count && fast; i++)
+                    if (cars[i].Id < 64) board |= 1UL << cars[i].Id; else fast = false;
+                var bk = s.Bank;
+                for (int i = 0; i < bk.Count && fast; i++)
+                {
+                    if (!colors.TryGetValue(bk[i].Color, out int idx)) colors[bk[i].Color] = idx = colors.Count + 1;
+                    if (idx > 15) fast = false; else bank |= (ulong)idx << (4 * i);
+                }
+                return fast ? new StateKey(board, bank, s.ClearedSets, null) : new StateKey(0, 0, 0, SlowKey(s));
+            }
+
+            static string SlowKey(GameState s)
+            {
+                var sb = new StringBuilder();
+                foreach (var c in s.BoardCars.OrderBy(c => c.Id)) sb.Append(c.Id).Append(',');
+                sb.Append('|');
+                foreach (var c in s.Bank) sb.Append(c.Color).Append(',');
+                return sb.Append('|').Append(s.ClearedSets).ToString();
+            }
         }
 
         // Số xe tối thiểu phải có cùng lúc trong bãi (đỉnh, tính cả xe thứ 3 vừa vào trước khi bộ 3 bị xoá, như RunStats.MaxBank)
@@ -60,17 +91,17 @@ namespace CarMatch.Core
         public static int MinPeakBank(LevelData level, int maxNodes = 500000)
         {
             int best = int.MaxValue, nodes = 0;
-            var seen = new Dictionary<string, int>();
-            if (!PeakDfs(new GameState(level), 0, ref best, seen, ref nodes, maxNodes)) return -1;
+            var seen = new Dictionary<StateKey, int>();
+            if (!PeakDfs(new GameState(level), 0, ref best, new KeyMaker(), seen, ref nodes, maxNodes)) return -1;
             return best == int.MaxValue ? -1 : best;
         }
 
         // false = vượt maxNodes.
-        static bool PeakDfs(GameState s, int peak, ref int best, Dictionary<string, int> seen, ref int nodes, int maxNodes)
+        static bool PeakDfs(GameState s, int peak, ref int best, KeyMaker km, Dictionary<StateKey, int> seen, ref int nodes, int maxNodes)
         {
             if (s.Status == GameStatus.Won) { best = Math.Min(best, peak); return true; }
             if (s.Status == GameStatus.Lost || peak >= best) return true;
-            string key = Key(s);
+            var key = km.Make(s);
             if (seen.TryGetValue(key, out int p) && p <= peak) return true;
             seen[key] = peak;
             if (++nodes > maxNodes) return false;
@@ -85,7 +116,7 @@ namespace CarMatch.Core
                            Math.Max(peak, r.BankOrderAfter.Length + r.Matched.Count)));
             }
             foreach (var m in moves.OrderBy(m => m.prio).ThenBy(m => m.id))
-                if (!PeakDfs(m.next, m.peak, ref best, seen, ref nodes, maxNodes)) return false;
+                if (!PeakDfs(m.next, m.peak, ref best, km, seen, ref nodes, maxNodes)) return false;
             return true;
         }
 

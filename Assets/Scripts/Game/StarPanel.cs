@@ -79,7 +79,7 @@ namespace CarMatch.Game
             foreach (var (row, max) in new[] { (BankRow, maxBank), (BlockedRow, maxBlocked) })
             {
                 var c = rows[row].count; c.fontSize = Mathf.RoundToInt(CountFont);
-                c.text = string.Format(UiText.StarCountFormat, max, max);   // chuỗi dài nhất có thể (n/n)
+                c.text = string.Format(UiText.StarCountFormat, Shown(max, max, true), max);   // chuỗi dài nhất có thể ("9+/n" hoặc n/n)
                 countW = Mathf.Max(countW, c.preferredWidth);
             }
             float need = 0f;
@@ -155,11 +155,18 @@ namespace CarMatch.Game
                 graphics ??= GetComponentsInChildren<Graphic>(true);
                 foreach (var g in graphics) g.SetAllDirty();
             }
-            if (s.MaxBank != lastBank) { rows[BankRow].count.text = string.Format(UiText.StarCountFormat, s.MaxBank, maxBank); lastBank = s.MaxBank; }
-            if (s.BlockedTaps != lastBlocked) { rows[BlockedRow].count.text = string.Format(UiText.StarCountFormat, s.BlockedTaps, maxBlocked); lastBlocked = s.BlockedTaps; }
+            if (s.MaxBank != lastBank) { rows[BankRow].count.text = string.Format(UiText.StarCountFormat, Shown(s.MaxBank, maxBank), maxBank); lastBank = s.MaxBank; }
+            if (s.BlockedTaps != lastBlocked) { rows[BlockedRow].count.text = string.Format(UiText.StarCountFormat, Shown(s.BlockedTaps, maxBlocked), maxBlocked); lastBlocked = s.BlockedTaps; }
             SetFailed(rows[BankRow], !s.BankOk(maxBank));
             SetFailed(rows[BlockedRow], !s.BlockedOk(maxBlocked));
             fresh = false;
+        }
+
+        // Số đếm hiển thị: chạm bị chặn không có trần ("41/2" tràn đè nhãn): quá 9 (hoặc quá ngưỡng nếu ngưỡng >= 9) thì ghi "9+". widest = chuỗi rộng nhất, dùng để đo bề rộng.
+        static string Shown(int n, int max, bool widest = false)
+        {
+            int cap = Mathf.Max(9, max);
+            return widest || n > cap ? cap + "+" : n.ToString();
         }
 
         void SetFailed(Row r, bool failed)

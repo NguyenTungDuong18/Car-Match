@@ -32,18 +32,21 @@ namespace CarMatch.Game
     {
         static readonly Dictionary<PrimitiveType, Mesh> meshes = new Dictionary<PrimitiveType, Mesh>();
 
+        // Mesh dựng sẵn của Unity, KHÔNG qua GameObject.CreatePrimitive: bản WebGL strip module vật lý nên AddComponent collider của CreatePrimitive báo lỗi console.error mỗi phiên.
+        public static Mesh BuiltinMesh(PrimitiveType type)
+        {
+            if (!meshes.TryGetValue(type, out var mesh) || mesh == null)
+                meshes[type] = mesh = Resources.GetBuiltinResource<Mesh>(type + ".fbx");
+            return mesh;
+        }
+
         // Khối cơ bản không collider (xe tự thêm BoxCollider riêng; cảnh vật không được chặn raycast).
         public static Transform Cube(Transform parent, string name, Vector3 localPos, Vector3 scale, Material mat) =>
             Shape(PrimitiveType.Cube, parent, name, localPos, scale, mat);
 
         public static Transform Shape(PrimitiveType type, Transform parent, string name, Vector3 localPos, Vector3 scale, Material mat)
         {
-            if (!meshes.TryGetValue(type, out var mesh) || mesh == null)
-            {
-                var tmp = GameObject.CreatePrimitive(type);
-                meshes[type] = mesh = tmp.GetComponent<MeshFilter>().sharedMesh;
-                Object.Destroy(tmp);
-            }
+            var mesh = BuiltinMesh(type);
             var go = new GameObject(name);
             go.AddComponent<MeshFilter>().sharedMesh = mesh;
             go.AddComponent<MeshRenderer>().sharedMaterial = mat;

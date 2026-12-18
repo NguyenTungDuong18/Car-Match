@@ -123,5 +123,31 @@ namespace CarMatch.Tests
             Assert.AreEqual(0, g.GetCarAt(new Vector2Int(1, 1)).Id);
             Assert.IsNull(g.GetCarAt(new Vector2Int(1, 2)));
         }
+
+        // Occupies (không cấp phát) phải khớp Cells() với mọi hướng/độ dài trên một vùng ô rộng hơn xe.
+        [Test]
+        public void Car_Occupies_MatchesCells_AllDirectionsAndLengths()
+        {
+            foreach (Direction d in System.Enum.GetValues(typeof(Direction)))
+                for (int len = 1; len <= 4; len++)
+                {
+                    var car = new Car(0, new Vector2Int(5, 5), d, len, "Red");
+                    var cells = new HashSet<Vector2Int>(car.Cells());
+                    for (int x = 0; x < 11; x++)
+                        for (int y = 0; y < 11; y++)
+                            Assert.AreEqual(cells.Contains(new Vector2Int(x, y)), car.Occupies(new Vector2Int(x, y)), $"{d} len {len} ô ({x},{y})");
+                }
+        }
+
+        [Test]
+        public void BoardCar_FindsCarById_NullAfterItLeaves()
+        {
+            var g = new GameState(L(4, 4, 7, C(0, 0, "Right", "Red"), C(0, 2, "Right", "Blue")));
+            Assert.AreEqual(1, g.BoardCar(1).Id);
+            Assert.IsNull(g.BoardCar(-1));
+            g.TryTap(1);
+            Assert.IsNull(g.BoardCar(1));
+            Assert.AreEqual(0, g.BoardCar(0).Id);
+        }
     }
 }

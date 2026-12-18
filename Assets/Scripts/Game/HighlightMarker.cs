@@ -14,8 +14,10 @@ namespace CarMatch.Game
         RectTransform layer, finger, shadow, ripple;
         Image rippleImg;
         Image hole, dimL, dimR, dimT, dimB, ringCircle, ringRect;
+        Image[] dimSet, allImgs;           // tạo 1 lần ở Init: Apply/Hide chạy mỗi khung, không được `new[]` mỗi lần
+        RectTransform[] handSet, allRects;
         Vector2 target, size, cur, curSize;
-        bool shown, circle, dim, snap;
+        bool shown, circle, dim, snap, hidden;
         float nudgeT, clock;
 
         public bool Visible => shown;
@@ -37,8 +39,12 @@ namespace CarMatch.Game
             ripple = rippleImg.rectTransform;
             shadow = UiArt.NewImage("FingerShadow", layer, UiArt.Hand, new Color(0f, 0f, 0f, 0.25f)).rectTransform;
             finger = UiArt.NewImage("Finger", layer, UiArt.Hand, Color.white).rectTransform;
-            foreach (var rt in new[] { shadow, finger }) { rt.sizeDelta = Vector2.one * HandSize; rt.pivot = UiArt.HandPivot; }
-            foreach (var im in new[] { dimL, dimR, dimT, dimB, hole, ringCircle, ringRect }) Center(im.rectTransform);
+            dimSet = new[] { dimL, dimR, dimT, dimB, hole };
+            allImgs = new[] { dimL, dimR, dimT, dimB, hole, ringCircle, ringRect };
+            handSet = new[] { finger, shadow };
+            allRects = new[] { finger, shadow, ripple };
+            foreach (var rt in handSet) { rt.sizeDelta = Vector2.one * HandSize; rt.pivot = UiArt.HandPivot; }
+            foreach (var im in allImgs) Center(im.rectTransform);
             Center(ripple); Center(shadow); Center(finger);
             Hide();
         }
@@ -51,7 +57,7 @@ namespace CarMatch.Game
         public void Point(Vector2 pos, Vector2 sz, bool isCircle, bool dimOthers)
         {
             if (!shown) { snap = true; clock = 0f; }
-            shown = true; target = pos; size = sz; circle = isCircle; dim = dimOthers;
+            shown = true; hidden = false; target = pos; size = sz; circle = isCircle; dim = dimOthers;
             if (snap) { cur = pos; curSize = sz; snap = false; }
             Apply(0f);
         }
@@ -62,8 +68,10 @@ namespace CarMatch.Game
         public void Hide()
         {
             shown = false;
-            foreach (var im in new[] { dimL, dimR, dimT, dimB, hole, ringCircle, ringRect }) if (im != null) im.gameObject.SetActive(false);
-            foreach (var rt in new[] { finger, shadow, ripple }) if (rt != null) rt.gameObject.SetActive(false);
+            if (allImgs == null || hidden) return;   // GameController gọi Hide mỗi khung khi không có bước hướng dẫn: đã ẩn rồi thì thôi
+            hidden = true;
+            foreach (var im in allImgs) if (im != null) im.gameObject.SetActive(false);
+            foreach (var rt in allRects) if (rt != null) rt.gameObject.SetActive(false);
         }
 
         // Chạm nhầm xe bị khoá: ngón tay nhún sang hai bên.
@@ -97,7 +105,7 @@ namespace CarMatch.Game
 
             // phủ tối quanh mục tiêu (khi bước khoá)
             bool showDim = dim && circle;
-            foreach (var im in new[] { dimL, dimR, dimT, dimB, hole }) im.gameObject.SetActive(showDim);
+            foreach (var im in dimSet) im.gameObject.SetActive(showDim);
             if (showDim)
             {
                 var col = new Color(0f, 0f, 0f, cfg.tutorialDimAlpha);
@@ -122,7 +130,7 @@ namespace CarMatch.Game
             finger.gameObject.SetActive(true); shadow.gameObject.SetActive(true);
             finger.anchoredPosition = tip;
             shadow.anchoredPosition = tip + ShadowOffset;
-            foreach (var rt in new[] { finger, shadow }) { rt.localScale = new Vector3(sx * sc, sc, 1f); rt.localRotation = Quaternion.Euler(0f, 0f, tilt); }
+            foreach (var rt in handSet) { rt.localScale = new Vector3(sx * sc, sc, 1f); rt.localRotation = Quaternion.Euler(0f, 0f, tilt); }
 
             // gợn sóng nở từ đầu ngón ngay lúc chạm (cycle 0.45), rồi mờ dần
             float rp = (cycle - 0.45f) / 0.4f;

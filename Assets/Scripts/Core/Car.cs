@@ -24,6 +24,15 @@ namespace CarMatch.Core
             for (int i = 0; i < Length; i++) yield return Tail + step * i;
         }
 
+        // Xe có chiếm ô này không (không cấp phát: GetCarAt chạy cho mỗi ô quét của mỗi lượt chạm / mỗi khung gợi ý / mỗi nút của bộ giải).
+        public bool Occupies(Vector2Int cell)
+        {
+            var step = Directions.Step(Dir);
+            int dx = cell.x - Tail.x, dy = cell.y - Tail.y;
+            int i = step.x != 0 ? dx * step.x : dy * step.y;                      // vị trí dọc thân (0 = đuôi)
+            return i >= 0 && i < Length && dx == step.x * i && dy == step.y * i;
+        }
+
         public Vector2Int Nose => Tail + Directions.Step(Dir) * (Length - 1);
     }
 }

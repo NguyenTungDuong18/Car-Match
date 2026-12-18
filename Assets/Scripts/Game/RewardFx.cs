@@ -25,6 +25,7 @@ namespace CarMatch.Game
         string toastId;
         float toastT = -1f;           // < 0: không có toast đang hiện
         Vector2 toastHidden, toastShown;
+        public System.Func<bool> ToastAtBottom;   // GameUI: true khi bảng Thắng/Thua đang hiện -> toast trượt từ đáy lên, không đè thanh HUD / ruy băng bảng
 
         public int ActivePops => pops.Count;
         public int ActivePieces => pieces.Count;
@@ -34,6 +35,7 @@ namespace CarMatch.Game
         public string ToastTitle => toastHead != null ? toastHead.text : null;
         public string ToastName => toastName != null ? toastName.text : null;
         public int ToastsShownTotal { get; private set; }
+        public bool ToastFromBottom => toast != null && toast.anchorMin.y < 0.5f;   // test: toast đang/đã trượt từ đáy (bảng Thắng/Thua đang hiện)
 
         public void Init(GameConfig c, Font f)
         {
@@ -211,6 +213,10 @@ namespace CarMatch.Game
                 toastName.text = UiText.AchievementName(toastId);
                 toastHead.text = UiText.AchievementUnlocked;
                 UiArt.Trophy(toastTrophy, true);
+                bool bottom = ToastAtBottom != null && ToastAtBottom();
+                toast.anchorMin = toast.anchorMax = new Vector2(0.5f, bottom ? 0f : 1f);
+                toast.pivot = new Vector2(0.5f, bottom ? 0f : 1f);
+                toastHidden = new Vector2(0, bottom ? -240f : 240f); toastShown = new Vector2(0, bottom ? 24f : -4f);
                 toast.gameObject.SetActive(true);
                 toast.SetAsLastSibling();
                 toastT = 0f; ToastsShownTotal++;

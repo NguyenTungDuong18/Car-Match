@@ -5,14 +5,24 @@ namespace CarMatch.Game
 {
     // Hiệu ứng nhỏ dùng material Fade (GameConfig.fxMaterial): không collider, không đổ bóng, mờ dần bằng alpha rồi tự hủy.
     // Mọi hạt là con của viewRoot nên dọn cùng màn. Màu/alpha đổi qua MaterialPropertyBlock nên không phải nhân bản material.
+    // Hạt khói/bụi (FxBit) được TÁI DÙNG qua một kho (pool): mỗi xe chạy sinh hàng chục hạt, tạo/huỷ GameObject liên tục làm WebGL trên điện thoại phình heap + GC giật.
     public static class Fx
     {
         public static int Alive;   // số hạt khói/bụi đang sống, chặn bằng GameConfig.fxMaxParticles
         static Mesh sphere, annulus;
+        static readonly System.Collections.Generic.Stack<FxBit> pool = new System.Collections.Generic.Stack<FxBit>();
         static readonly int ColorId = Shader.PropertyToID("_Color");
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        static void ResetStatics() { Alive = 0; sphere = annulus = null; }
+        static void ResetStatics() { Alive = 0; sphere = annulus = null; pool.Clear(); }
+
+        // Hạt hết đời: tắt và trả về kho (không Destroy).
+        internal static void Release(FxBit b)
+        {
+            Alive = Mathf.Max(0, Alive - 1);
+            b.gameObject.SetActive(false);
+            pool.Push(b);
+        }
 
         internal static void SetAlpha(Renderer r, MaterialPropertyBlock mpb, Color c, float a)
         {
@@ -53,18 +63,20 @@ namespace CarMatch.Game
         public static void Puff(Transform parent, Material fade, Vector3 pos, Vector3 vel, float size, float life, Color color, int cap, float gravity = 0f, float flat = 1f)
         {
             if (Alive >= cap) return;
-            if (sphere == null)
+            if (sphere == null) sphere = Prim.BuiltinMesh(PrimitiveType.Sphere);
+            FxBit b = null;
+            while (pool.Count > 0 && (b = pool.Pop()) == null) { }   // bỏ hạt đã bị huỷ cùng màn cũ (viewRoot bị Destroy)
+            GameObject go;
+            if (b != null) { go = b.gameObject; go.transform.SetParent(parent, false); go.SetActive(true); }
+            else
             {
-                var tmp = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-                sphere = tmp.GetComponent<MeshFilter>().sharedMesh;
-                Object.Destroy(tmp);
+                go = new GameObject("Puff");
+                go.transform.SetParent(parent, false);
+                b = go.AddComponent<FxBit>();
+                b.r = NewRenderer(go, sphere, fade);
             }
-            var go = new GameObject("Puff");
-            go.transform.SetParent(parent, false);
             go.transform.position = pos;
-            var b = go.AddComponent<FxBit>();
-            b.r = NewRenderer(go, sphere, fade);
-            b.vel = vel; b.size = size; b.life = Mathf.Max(0.05f, life); b.gravity = gravity; b.flat = flat; b.color = color;
+            b.Begin(vel, size, life, gravity, flat, color);
             b.Apply(0f);          // frame đầu chưa có Update: đặt ngay kích thước/alpha để không hiện cầu trắng to
             Alive++;
         }
@@ -86,8 +98,15 @@ namespace CarMatch.Game
     {
         public Renderer r; public Color color; public Vector3 vel; public float size, life, gravity, flat; float t;
         MaterialPropertyBlock mpb;
+        bool live;   // đang sống (đã tính vào Fx.Alive); hạt nằm trong kho thì false
 
-        void OnDestroy() => Fx.Alive = Mathf.Max(0, Fx.Alive - 1);
+        public void Begin(Vector3 vel, float size, float life, float gravity, float flat, Color color)
+        {
+            this.vel = vel; this.size = size; this.life = Mathf.Max(0.05f, life); this.gravity = gravity; this.flat = flat; this.color = color;
+            t = 0f; live = true;
+        }
+
+        void OnDestroy() { if (live) Fx.Alive = Mathf.Max(0, Fx.Alive - 1); }   // bị huỷ giữa chừng (dọn màn); hạt trong kho đã trừ lúc Release
 
         void Update()
         {
@@ -98,7 +117,7 @@ namespace CarMatch.Game
             vel *= Mathf.Max(0f, 1f - 3f * dt);
             transform.position += vel * dt;
             Apply(k);
-            if (t >= life) Destroy(gameObject);
+            if (t >= life) { live = false; Fx.Release(this); }
         }
 
         public void Apply(float k)

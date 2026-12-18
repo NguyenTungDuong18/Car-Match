@@ -22,7 +22,7 @@ namespace CarMatch.Game
         static AudioClip bgm;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        static void ResetStatics() { inst = null; clips.Clear(); bgm = null; }
+        static void ResetStatics() { inst = null; clips.Clear(); bgm = null; prefsDirty = false; }
 
         AudioSource music;
         bool silent;
@@ -35,14 +35,24 @@ namespace CarMatch.Game
         public static float MusicVolume
         {
             get => inst != null ? inst.musicVol : PlayerPrefs.GetFloat(MusicKey, DefaultMusic);
-            set { value = Mathf.Clamp01(value); PlayerPrefs.SetFloat(MusicKey, value); PlayerPrefs.Save(); if (inst != null) inst.musicVol = value; }
+            set { value = Mathf.Clamp01(value); PlayerPrefs.SetFloat(MusicKey, value); Persist(); if (inst != null) inst.musicVol = value; }
         }
 
         public static float SfxVolume
         {
             get => inst != null ? inst.sfxVol : PlayerPrefs.GetFloat(SfxKey, 0.8f);
-            set { value = Mathf.Clamp01(value); PlayerPrefs.SetFloat(SfxKey, value); PlayerPrefs.Save(); if (inst != null) inst.sfxVol = value; }
+            set { value = Mathf.Clamp01(value); PlayerPrefs.SetFloat(SfxKey, value); Persist(); if (inst != null) inst.sfxVol = value; }
         }
+
+        // PlayerPrefs.Save() trên WebGL ghi lại IndexedDB: kéo thanh trượt = hàng trăm lần ghi. Có instance thì gộp lại, ghi 1 lần khi ngừng chỉnh 0.5s (Update) / khi tắt-ẩn trang; không có thì ghi ngay.
+        static bool prefsDirty;
+        static float prefsChangedAt;
+        static void Persist()
+        {
+            if (inst == null) { PlayerPrefs.Save(); return; }
+            prefsDirty = true; prefsChangedAt = Time.unscaledTime;
+        }
+        static void FlushPrefs() { if (!prefsDirty) return; prefsDirty = false; PlayerPrefs.Save(); }
 
         public static void Play(Sfx id, float pitch = 1f) { if (inst != null) inst.PlayInternal(id, pitch); }
 
@@ -73,11 +83,13 @@ namespace CarMatch.Game
             else if (bgm != null) music.Play();   // WebGL: trình duyệt chỉ bật âm sau lần chạm đầu tiên, Unity tự mở lại AudioContext lúc đó
         }
 
-        void OnDestroy() { if (inst == this) inst = null; }
+        void OnDestroy() { FlushPrefs(); if (inst == this) inst = null; }
+        void OnApplicationPause(bool paused) { if (paused) FlushPrefs(); }   // trình duyệt ẩn tab / điện thoại tắt màn hình: đảm bảo đã lưu
 
         void Update()
         {
             float dt = Time.unscaledDeltaTime;
+            if (prefsDirty && Time.unscaledTime - prefsChangedAt > 0.5f) FlushPrefs();
             if (duckLeft > 0f) duckLeft -= dt;
             duck = Mathf.MoveTowards(duck, duckLeft > 0f ? DuckLevel : 1f, dt * 2f);
             music.volume = Mathf.MoveTowards(music.volume, musicVol * duck, dt * 2f);   // chuyển mượt, không tiếng tách khi kéo thanh

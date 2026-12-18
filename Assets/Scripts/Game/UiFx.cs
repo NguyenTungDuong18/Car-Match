@@ -38,7 +38,7 @@ namespace CarMatch.Game
 
         void OnEnable()
         {
-            held = false; pressScale = 1f; pressVel = 0f; popT = 0f; fadeT = 0f; bumpT = BumpTime;
+            hasScale = false; held = false; pressScale = 1f; pressVel = 0f; popT = 0f; fadeT = 0f; bumpT = BumpTime;
             if (pulseAlpha && graphic != null) baseColor = graphic.color;
             Apply();
         }
@@ -94,8 +94,13 @@ namespace CarMatch.Game
             if (pulse > 0f) s *= 1f + pulse * Mathf.Sin(Time.unscaledTime * pulseSpeed + phase);
             if (popIn) s *= PopScale(popT / PopTime);
             if (bumpT < BumpTime) s *= 1f + 0.2f * Mathf.Sin(Mathf.PI * bumpT / BumpTime);
+            if (hasScale && s == lastScale) return;   // gán localScale cùng giá trị vẫn làm Canvas dựng lại mesh: mỗi nút chạy Update mỗi khung nên chỉ gán khi đổi
+            hasScale = true; lastScale = s;
             transform.localScale = new Vector3(s, s, 1f);
         }
+
+        float lastScale;
+        bool hasScale;
 
         // 0.85 -> 1.05 trong 65% đầu (ease-out), rồi về 1.
         static float PopScale(float k)

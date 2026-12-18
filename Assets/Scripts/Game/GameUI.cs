@@ -133,9 +133,10 @@ namespace CarMatch.Game
             return Rect.MinMaxRect(-half, r.yMin, half, r.yMax);
         }
         // Rect thật của một RectTransform trong toạ độ Canvas (x từ giữa, y từ mép trên), dùng cho bố trí + test.
+        readonly Vector3[] corners = new Vector3[4];   // dùng lại: GameController.UpdateStarPanel gọi mỗi khung
         public Rect RectInCanvas(RectTransform rt)
         {
-            var c = new Vector3[4]; rt.GetWorldCorners(c);
+            var c = corners; rt.GetWorldCorners(c);
             Vector2 lo = new Vector2(float.MaxValue, float.MaxValue), hi = new Vector2(float.MinValue, float.MinValue);
             var cr = canvasRect.rect;
             foreach (var w in c) { var l = canvasRect.InverseTransformPoint(w); var p = new Vector2(l.x - cr.center.x, cr.yMax - l.y); lo = Vector2.Min(lo, p); hi = Vector2.Max(hi, p); }
@@ -191,6 +192,7 @@ namespace CarMatch.Game
             tpTitle.text = UiText.TutorialPanelTitle; tpPlayLabel.text = UiText.TutorialPlay;
             tpPrev.onClick.AddListener(gc.TutorialPanelPrev); tpNext.onClick.AddListener(gc.TutorialPanelNext); tpPlay.onClick.AddListener(gc.CloseTutorialPanel);
             reward.Init(gc.Config, font);
+            reward.ToastAtBottom = () => winPanel.activeSelf || losePanel.activeSelf;
             titleText.resizeTextForBestFit = false;                         // tên màn dài: tự thu cỡ chữ cho vừa 1 dòng (FitTitle)
             titleText.horizontalOverflow = HorizontalWrapMode.Overflow;
             titleBaseSize = titleText.fontSize;
