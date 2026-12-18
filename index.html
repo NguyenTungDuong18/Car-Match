@@ -31,6 +31,20 @@
       let canvas = document.querySelector("#unity-canvas");
       let fullscreenContainer = document.querySelector("#unity-fullscreen-container");
 
+      // Car Match: trình duyệt (nhất là iOS Safari / Android Chrome khi thiếu RAM đồ hoạ, tab nền, khoá màn hình) có thể thu hồi WebGL context.
+      // Unity WebGL không tự khôi phục -> canvas trắng vĩnh viễn. Chặn mặc định (cho phép sự kiện restore) rồi tải lại trang; tối đa 2 lần trong 60 giây để không lặp vô hạn.
+      canvas.addEventListener("webglcontextlost", function (e) {
+        e.preventDefault();
+        var recent = [], now = Date.now();
+        try { recent = JSON.parse(sessionStorage.getItem("carmatch.reloads") || "[]").filter(function (t) { return now - t < 60000; }); } catch (x) {}
+        if (recent.length < 2) {
+          try { recent.push(now); sessionStorage.setItem("carmatch.reloads", JSON.stringify(recent)); } catch (x) {}
+          location.reload();
+        } else {
+          unityShowBanner('Trình duyệt đã ngắt đồ hoạ của game (thiếu bộ nhớ). <a href="" style="color:#00f">Tải lại trang</a>', 'error');
+        }
+      }, false);
+
       // Shows a temporary message banner/ribbon for a few seconds, or
       // a permanent error message on top of the canvas if type=='error'.
       // If type=='warning', a yellow highlight color is used.
@@ -57,12 +71,12 @@
       }
 
       var buildUrl = "Build";
-      var loaderUrl = buildUrl + "/WebGL.loader.js";
+      var loaderUrl = buildUrl + "/daffbf04530982a66ee992f4780803e6.loader.js";
       var config = {
         arguments: [],
-        dataUrl: buildUrl + "/WebGL.data",
-        frameworkUrl: buildUrl + "/WebGL.framework.js",
-        codeUrl: buildUrl + "/WebGL.wasm",
+        dataUrl: buildUrl + "/066580e0f2e25bb3a99a54a313ba2ee8.data",
+        frameworkUrl: buildUrl + "/c2c2ced9573e95bdb3a2860d9553c4da.framework.js",
+        codeUrl: buildUrl + "/06cf6ff163c24131d8c40c8070b5a99d.wasm",
         streamingAssetsUrl: "StreamingAssets",
 
         // If you have a custom web site structure, or want to place multiple Unity build instances on the same page,
@@ -98,7 +112,8 @@
       // JS_FileSystem_Sync() behavior, but in future Unity version, this will be
       // expected to change.
 
-      if (/iPhone|iPad|iPod|Android/i.test(navigator.userAgent)) {
+      // Car Match: iPadOS 13+ báo UA "Macintosh" nhưng có cảm ứng nhiều điểm: cũng đi nhánh điện thoại/máy tính bảng.
+      if (/iPhone|iPad|iPod|Android/i.test(navigator.userAgent) || (/Macintosh/i.test(navigator.userAgent) && navigator.maxTouchPoints > 1)) {
         // Mobile device style: fill the whole browser client area with the game canvas:
 
         var meta = document.createElement('meta');
@@ -114,8 +129,11 @@
 
       } else {
         // Desktop style: Render the game canvas container in a window that can be maximized to fullscreen:
-        fullscreenContainer.style.width = "960px";
-        fullscreenContainer.style.height = "600px";
+        // Car Match: canvas lấp đầy cửa sổ (trừ thanh chân 38px chứa nút toàn màn hình) thay vì khung cố định 960x600.
+        var dc = document.querySelector("#unity-container");
+        dc.style.position = "fixed"; dc.style.left = "0"; dc.style.top = "0"; dc.style.transform = "none"; dc.style.width = "100%"; dc.style.height = "100%";
+        fullscreenContainer.style.width = "100%";
+        fullscreenContainer.style.height = "calc(100% - 38px)";
       }
 
 
@@ -138,7 +156,9 @@
                 };
 
               }).catch((message) => {
-                alert(message);
+                // Car Match: lỗi tải/khởi động (cache cũ hỏng, thiếu RAM...): xoá cache IndexedDB của Unity để lần tải lại sạch, rồi mời người chơi tải lại trang.
+                try { indexedDB.deleteDatabase("UnityCache"); } catch (e) {}
+                unityShowBanner('Không khởi động được game: ' + String(message).replace(/</g, '&lt;') + ' <a href="" style="color:#00f">Tải lại trang</a>', 'error');
               });
             };
 
