@@ -1,0 +1,27 @@
+AUDIO LICENSE / NGUON GOC AM THANH - Car Match
+
+Toan bo am thanh trong thu muc nay do du an TU TAO bang code (khong dung mau am thanh tai ve, khong ban quyen ben thu ba).
+Du an tu do su dung, khong yeu cau ghi nguon. Tao lai bang:
+  python Art/Audio/make_sfx.py     -> Sfx/*.wav   (hieu ung: sine / chuong / noise loc / quet tan so + duong bao)
+  python Art/Audio/make_music.py   -> Music/bgm.wav (nhac nen vong lap 48s, ukulele 100 BPM tu tong hop, RMS ~ -24 dBFS; ban marimba cu: --preset classic)
+
+File -> nguon -> giay phep
+Sfx/tap_exit.wav      tong hop (make_sfx.py)  tu tao, tu do su dung
+Sfx/blocked.wav       tong hop (make_sfx.py)  tu tao, tu do su dung
+Sfx/hit.wav           tong hop (make_sfx.py)  tu tao, tu do su dung
+Sfx/park.wav          tong hop (make_sfx.py)  tu tao, tu do su dung
+Sfx/match.wav         tong hop (make_sfx.py)  tu tao, tu do su dung
+Sfx/barrier_open.wav  tong hop (make_sfx.py)  tu tao, tu do su dung
+Sfx/barrier_hit.wav   tong hop (make_sfx.py)  tu tao, tu do su dung
+Sfx/ui_click.wav      tong hop (make_sfx.py)  tu tao, tu do su dung
+Sfx/ui_locked.wav     tong hop (make_sfx.py)  tu tao, tu do su dung
+Sfx/panel_open.wav    tong hop (make_sfx.py)  tu tao, tu do su dung
+Sfx/page.wav          tong hop (make_sfx.py)  tu tao, tu do su dung
+Sfx/star_fail.wav     tong hop (make_sfx.py)  tu tao, tu do su dung
+Sfx/warn.wav          tong hop (make_sfx.py)  tu tao, tu do su dung
+Sfx/combo.wav         tong hop (make_sfx.py)  tu tao, tu do su dung
+Sfx/star_pop.wav      tong hop (make_sfx.py)  tu tao, tu do su dung
+Sfx/win.wav           tong hop (make_sfx.py)  tu tao, tu do su dung
+Sfx/lose.wav          tong hop (make_sfx.py)  tu tao, tu do su dung
+Sfx/toast.wav         tong hop (make_sfx.py)  tu tao, tu do su dung
+Music/bgm.wav         tong hop (make_music.py) tu tao, tu do su dung

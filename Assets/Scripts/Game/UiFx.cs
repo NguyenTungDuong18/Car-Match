@@ -45,7 +45,12 @@ namespace CarMatch.Game
 
         void OnDisable() { if (fadeIn && graphic != null) graphic.color = baseColor; }
 
-        public void OnPointerDown(PointerEventData e) { if (button == null || button.interactable) held = true; }
+        public void OnPointerDown(PointerEventData e)
+        {
+            bool ok = button == null || button.interactable;
+            if (ok) held = true;
+            if (press) AudioManager.Play(ok ? Sfx.UiClick : Sfx.UiLocked);   // mọi nút bấm (kể cả nút màn nhân bản ở sảnh): một chỗ duy nhất
+        }
         public void OnPointerUp(PointerEventData e) { held = false; }
         public void OnPointerExit(PointerEventData e) { held = false; }
 

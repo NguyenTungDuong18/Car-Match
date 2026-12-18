@@ -7,8 +7,10 @@
   "isTutorial": true,
   "tutorialSteps": [
     { "text": "Rào chắn đường!", "hint": "blocked", "highlightCar": 0, "pointAt": "car", "lockToHighlight": true, "barrierX": 0, "barrierY": 0, "advanceOn": "blocked", "praise": "Đúng rồi!" },
-    { "panel": true, "text": "Rào mở sau 1 bộ", "hint": "barrier", "highlightCar": -1, "pointAt": "none", "lockToHighlight": false, "barrierX": 0, "barrierY": 0, "advanceOn": "none", "praise": "" },
-    { "text": "Gom 1 bộ để mở rào", "hint": "barrier", "highlightCar": -1, "pointAt": "barrier", "lockToHighlight": false, "barrierX": 2, "barrierY": 2, "advanceOn": "barrier", "praise": "Rào đã mở!" },
+    { "panel": true, "text": "Ghép 3 xe cùng màu để mở rào", "hint": "barrier", "highlightCar": -1, "pointAt": "none", "lockToHighlight": false, "barrierX": 0, "barrierY": 0, "advanceOn": "none", "praise": "" },
+    { "text": "Chạm xe xanh lá 1/3", "hint": "barrier", "highlightCar": 9, "pointAt": "car", "lockToHighlight": true, "barrierX": 2, "barrierY": 2, "advanceOn": "exit", "praise": "Tốt lắm!" },
+    { "text": "Chạm xe xanh lá 2/3", "hint": "barrier", "highlightCar": 10, "pointAt": "car", "lockToHighlight": true, "barrierX": 2, "barrierY": 2, "advanceOn": "exit", "praise": "Sắp được rồi!" },
+    { "text": "Chạm xe xanh lá 3/3", "hint": "barrier", "highlightCar": 6, "pointAt": "car", "lockToHighlight": true, "barrierX": 2, "barrierY": 2, "advanceOn": "barrier", "praise": "Rào đã mở!" },
     { "panel": true, "text": "Dọn hết xe để thắng!", "hint": "", "highlightCar": -1, "pointAt": "none", "lockToHighlight": false, "barrierX": 0, "barrierY": 0, "advanceOn": "none", "praise": "" }
   ],
   "cars": [

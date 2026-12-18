@@ -27,7 +27,8 @@ namespace CarMatch.Game
         }
 
         // (left,right,front,back) = mép bãi đỗ (đã gồm lề sàn), z front < z back.
-        public static void Build(Transform parent, GameConfig cfg, MaterialCache mats, float left, float right, float front, float back)
+        // Trả về các mesh gộp do StaticBatchingUtility.Combine tạo: Unity KHÔNG huỷ chúng khi Destroy cảnh -> người gọi phải Object.Destroy (BoardView.DestroyOwnedMeshes).
+        public static List<Mesh> Build(Transform parent, GameConfig cfg, MaterialCache mats, float left, float right, float front, float back)
         {
             var root = new GameObject("Scenery").transform;
             root.SetParent(parent, false);
@@ -52,6 +53,13 @@ namespace CarMatch.Game
             foreach (var r in root.GetComponentsInChildren<MeshRenderer>())
                 if (r.bounds.size.y < 0.5f) r.shadowCastingMode = ShadowCastingMode.Off;
             StaticBatchingUtility.Combine(root.gameObject);   // gộp mesh tĩnh: vài chục draw call thay vì vài trăm
+            var combined = new List<Mesh>();
+            foreach (var mf in root.GetComponentsInChildren<MeshFilter>())
+            {
+                var m = mf.sharedMesh;
+                if (m != null && m.name.StartsWith("Combined Mesh") && !combined.Contains(m)) combined.Add(m);
+            }
+            return combined;
         }
 
         // ---------- mặt đất, đường ----------

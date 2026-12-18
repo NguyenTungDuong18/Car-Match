@@ -14,6 +14,7 @@ namespace CarMatch.Game
         [SerializeField] HighlightMarker guide;
         [SerializeField] TutorialHints hints;     // gợi ý trên bàn (mũi tên, X, huy hiệu rào)
         [SerializeField] BankMeter bankMeter;     // hàng chấm đếm chỗ bãi chờ
+        [SerializeField] StarPanel starPanel;     // bảng tiêu chí sao góc trên phải
         [SerializeField] RewardFx reward;
         [Header("HUD")]
         [SerializeField] Text titleText, levelBadge;
@@ -53,6 +54,9 @@ namespace CarMatch.Game
         [SerializeField] Button achCloseButton;
         [SerializeField] RectTransform achList;
         [SerializeField] GameObject achRowTemplate;
+        [Header("Cài đặt âm thanh")]
+        [SerializeField] SettingsPanel settings;
+        [SerializeField] Button settingsButton, lobbySettingsButton;   // bánh răng ở HUD và ở sảnh
         [Header("Nút Sảnh")]
         [SerializeField] Button lobbyButton, winLobbyButton, loseLobbyButton;   // lobbyButton (HUD) chỉ có biểu tượng nhà
         [SerializeField] Text winLobbyLabel, loseLobbyLabel;
@@ -66,6 +70,9 @@ namespace CarMatch.Game
         float tutAge, nudgeT;
         string tutLast;
         Vector2 tutBasePos;
+        Vector2 tbLayoutFor;
+        bool tbHasPicto;
+        RectTransform hudBar;
         readonly List<Image> tutDots = new List<Image>(), tpDotImgs = new List<Image>();
         const float PlayGap = 50f;
         float tpAge, tpDir;
@@ -80,6 +87,7 @@ namespace CarMatch.Game
         public TutorialHints Hints => hints;
         public TutorialPicto Picto => picto;
         public BankMeter Meter => bankMeter;
+        public StarPanel Stars => starPanel;
         public int TutorialDotCount { get { int n = 0; foreach (var d in tutDots) if (d.gameObject.activeSelf) n++; return n; } }
         public int TutorialDotIndex => tutDotIndex;                 // chấm sáng = bước hiện tại (đếm từ 0)
         public bool PictoVisible => tutorialPictoPanel.gameObject.activeSelf && picto.Kind != "";
@@ -103,9 +111,40 @@ namespace CarMatch.Game
         public bool PanelAboveRewards => tPanel.transform.GetSiblingIndex() > reward.transform.GetSiblingIndex();   // chữ khen/toast vẽ DƯỚI bảng
         public TutorialPicto PanelPicto => tpPicto;
         public RectTransform PanelCard => tpCard;
+        public RectTransform PanelPictoBg => tpBg;   // ô nền của hình minh hoạ trong bảng lớn (test kiểm nội dung hình nằm trong ô)
         public RectTransform PanelDots => tpDots;   // hàng chấm trang (con trực tiếp của mặt thẻ); test kiểm nằm trọn trong thẻ
         // Khoảng cách từ mép trên Canvas tới ĐÁY THẬT của hộp hướng dẫn nhỏ (px Canvas): huy hiệu rào (GameController.PlaceBarrierBadge) và test dựa vào đây, không chép số tay.
-        public float TutorialBoxBottomFromTop { get { var rt = (RectTransform)tutorialBox.transform; return -rt.anchoredPosition.y + rt.rect.height; } }   // hộp neo + pivot mép trên Canvas
+        public float TutorialBoxBottomFromTop => TutorialBoxRect(IsPortrait).yMax;   // hộp neo + pivot mép trên Canvas; tính từ cỡ thật nên đúng cả khi hộp chưa hiện
+        // Hộp hướng dẫn nhỏ to thêm 10% trên màn dọc (điện thoại); màn ngang giữ nguyên. Đổi cỡ rect + chữ, không localScale.
+        public const float TutBoxW = 920f, TutBoxH = 150f, TutPortraitScale = 1.1f;
+        bool IsPortrait => canvasRect.rect.height > canvasRect.rect.width;
+        public float TutorialBoxScale => IsPortrait ? TutPortraitScale : 1f;
+        // Rect theo "toạ độ Canvas" của GameController.StarPlacement: x từ GIỮA Canvas (phải dương), y từ MÉP TRÊN (xuống dương).
+        public Rect TutorialBoxRect(bool portrait, float canvasW = -1f) { float k = portrait ? TutPortraitScale : 1f, w = BoxWidth(k, canvasW < 0f ? canvasRect.rect.width : canvasW); return new Rect(tutBasePos.x - w * 0.5f, -tutBasePos.y, w, TutBoxH * k); }
+        static float BoxWidth(float k, float canvasW) => Mathf.Min(TutBoxW * k, canvasW - 32f);   // điện thoại hẹp (Canvas < 1000): hộp không tràn ra ngoài Canvas
+        public Rect BarRect => BarRectFor(-1f);
+        // Rect THẬT của thanh HUD; canvasW > 0 = cho Canvas rộng canvasW giả định (camera tính trước khi đổi cỡ): bề rộng thanh = min(1056, canvasW - 24) như GameUI.Update đặt.
+        public Rect BarRectFor(float canvasW)
+        {
+            hudBar ??= (RectTransform)transform.Find("HUD/Bar");
+            var r = RectInCanvas(hudBar);
+            if (canvasW <= 0f) return r;
+            float half = Mathf.Min(1056f, canvasW - 24f) * 0.5f;
+            return Rect.MinMaxRect(-half, r.yMin, half, r.yMax);
+        }
+        // Rect thật của một RectTransform trong toạ độ Canvas (x từ giữa, y từ mép trên), dùng cho bố trí + test.
+        public Rect RectInCanvas(RectTransform rt)
+        {
+            var c = new Vector3[4]; rt.GetWorldCorners(c);
+            Vector2 lo = new Vector2(float.MaxValue, float.MaxValue), hi = new Vector2(float.MinValue, float.MinValue);
+            var cr = canvasRect.rect;
+            foreach (var w in c) { var l = canvasRect.InverseTransformPoint(w); var p = new Vector2(l.x - cr.center.x, cr.yMax - l.y); lo = Vector2.Min(lo, p); hi = Vector2.Max(hi, p); }
+            return Rect.MinMaxRect(lo.x, lo.y, hi.x, hi.y);
+        }
+        public RectTransform TutorialBoxRt => (RectTransform)tutorialBox.transform;      // test: rect thật của hộp / khung picto / chữ / hàng chấm
+        public RectTransform TutorialPictoFrame => tutorialPictoPanel;
+        public Text TutorialTextUi => tutorialText;
+        public RectTransform TutorialDotsRt => tutorialDots;
         public Button PanelPrevButton => tpPrev;
         public Button PanelNextButton => tpNext;
         public Button PanelPlayButton => tpPlay;
@@ -122,6 +161,9 @@ namespace CarMatch.Game
         public bool TitleFits => titleText.preferredWidth <= titleText.rectTransform.rect.width + 1f;
         public int TitleLineCount => titleText.cachedTextGenerator.lineCount;
         public Text TitleText => titleText;
+        public SettingsPanel Settings => settings;
+        public Button SettingsButton => settingsButton;
+        public Button LobbySettingsButton => lobbySettingsButton;
 
         public void Init(GameController gc)
         {
@@ -139,9 +181,11 @@ namespace CarMatch.Game
             lobbyPanel.GetComponent<Image>().sprite = UiArt.Gradient(UiTheme.BgTop, UiTheme.BgBottom);
             lobbyCar.sprite = UiArt.Car;
             SetIcon(lobbyButton, UiArt.Home); SetIcon(prevButton, UiArt.ArrowLeft); SetIcon(nextButton, UiArt.ArrowRight); SetIcon(retryButton, UiArt.Replay);
+            SetIcon(settingsButton, UiArt.Gear); SetIcon(lobbySettingsButton, UiArt.Gear);
+            settings.Init(); settingsButton.onClick.AddListener(settings.Open); lobbySettingsButton.onClick.AddListener(settings.Open);
             UiArt.Trophy((RectTransform)achievementsButton.transform.Find("Face/Trophy"), true);
             guide.Init(gc.Config);
-            hints.Init(font); picto.Init(font); tpPicto.Init(font); bankMeter.Init();
+            hints.Init(font); picto.Init(font); tpPicto.Init(font); bankMeter.Init(); starPanel.Init(font);
             tpStar.sprite = UiArt.Star;
             SetIcon(tpPrev, UiArt.ArrowLeft); SetIcon(tpNext, UiArt.ArrowRight);
             tpTitle.text = UiText.TutorialPanelTitle; tpPlayLabel.text = UiText.TutorialPlay;
@@ -209,7 +253,7 @@ namespace CarMatch.Game
         {
             HidePanels();
             SetTutorial(null);
-            guide.Hide(); hints.Clear(); bankMeter.Hide();
+            guide.Hide(); hints.Clear(); bankMeter.Hide(); starPanel.Hide();
             reward.ClearTransient();
             achPanel.SetActive(false);
             lobbyPanel.SetActive(true);
@@ -308,9 +352,8 @@ namespace CarMatch.Game
             bool hasPicto = !string.IsNullOrEmpty(hint) && IsPictoKind(hint);
             tutorialPictoPanel.gameObject.SetActive(hasPicto);
             picto.Show(hasPicto ? hint : null, a, b, blockerIsBarrier);
-            var tr = tutorialText.rectTransform;
-            tr.offsetMin = new Vector2(hasPicto ? 290f : 36f, tr.offsetMin.y);
-            tutorialDots.anchoredPosition = new Vector2(hasPicto ? 625f : 460f, tutorialDots.anchoredPosition.y);   // giữa vùng chữ (hộp rộng 920)
+            LayoutTutorialBox(hasPicto);
+            float dk = TutorialBoxScale;
             tutDotIndex = Mathf.Max(0, step - 1);
             while (tutDots.Count < total)
             {
@@ -322,9 +365,9 @@ namespace CarMatch.Game
             {
                 var d = tutDots[i];
                 d.gameObject.SetActive(i < total);
-                d.rectTransform.anchoredPosition = new Vector2((i - (total - 1) * 0.5f) * 34f, 0f);
+                d.rectTransform.anchoredPosition = new Vector2((i - (total - 1) * 0.5f) * 34f * dk, 0f);
                 d.color = i < tutDotIndex ? UiTheme.GreenLip : i == tutDotIndex ? UiTheme.Green : UiTheme.CellEdge;   // xong = xanh đậm, đang = xanh nút chính (to + nhịp), chưa = kem đậm
-                d.rectTransform.sizeDelta = Vector2.one * (i == tutDotIndex ? 26f : 20f);
+                d.rectTransform.sizeDelta = Vector2.one * (i == tutDotIndex ? 26f : 20f) * dk;
                 d.rectTransform.localScale = Vector3.one;
             }
             if (text != tutLast) { tutLast = text; tutAge = 0f; }   // chữ mới: chạy lại hiệu ứng trượt/mờ vào
@@ -406,7 +449,36 @@ namespace CarMatch.Game
             pr.anchoredPosition = new Vector2(0f, -card.y * 0.5f - PlayGap - pr.sizeDelta.y * 0.5f);
         }
 
-        static bool IsPictoKind(string h) => h == "path" || h == "match3" || h == "bankFull" || h == "blocked" || h == "barrier";
+        // Hộp nhỏ: mọi kích thước tính từ hệ số k (1 ngang, 1.1 dọc). Khung picto có lề trên = dưới = trái = Margin; chữ + hàng chấm
+        // nằm thành MỘT khối cân giữa vùng còn lại bên phải (và giữa theo chiều dọc mặt thẻ). Hình trong khung do TutorialPicto.Recenter cân giữa.
+        const float TutLip = 8f, TutMargin = 10f, TutPictoW = 320f, TutPictoH = 164f, TutFont = 56f, TutTextH = 76f, TutDotsH = 26f, TutBlockGap = 8f;
+        void LayoutTutorialBox(bool hasPicto)
+        {
+            tbHasPicto = hasPicto; tbLayoutFor = canvasRect.rect.size;
+            float k = TutorialBoxScale;
+            var box = (RectTransform)tutorialBox.transform;
+            float w = BoxWidth(k, canvasRect.rect.width);
+            box.sizeDelta = new Vector2(w, TutBoxH * k);
+            float faceH = TutBoxH * k - TutLip, m = TutMargin * k;
+            float s = (faceH - 2f * m) / TutPictoH;                       // hình minh hoạ thiết kế trong 320x164 rồi thu/phóng s (không có chữ cần nét)
+            var pf = tutorialPictoPanel;
+            pf.anchorMin = pf.anchorMax = pf.pivot = new Vector2(0f, 0.5f);
+            pf.sizeDelta = new Vector2(TutPictoW, TutPictoH); pf.localScale = new Vector3(s, s, 1f);
+            pf.anchoredPosition = new Vector2(m, 0f);                    // cạnh trái cách mép m, trên/dưới cách mép m (faceH - 2m = chiều cao khung)
+            float left = hasPicto ? m + TutPictoW * s + m : m, right = w - m;
+            float cx = (left + right) * 0.5f - w * 0.5f;                  // tâm vùng chữ so với tâm hộp
+            float block = TutTextH * k + TutBlockGap * k + TutDotsH * k;
+            var tr = tutorialText.rectTransform;
+            tr.anchorMin = tr.anchorMax = tr.pivot = new Vector2(0.5f, 0.5f);
+            tr.sizeDelta = new Vector2(right - left, TutTextH * k);
+            tr.anchoredPosition = new Vector2(cx, (block - TutTextH * k) * 0.5f);
+            tutorialText.fontSize = Mathf.RoundToInt(TutFont * k);
+            tutorialDots.anchorMin = tutorialDots.anchorMax = tutorialDots.pivot = new Vector2(0.5f, 0.5f);
+            tutorialDots.sizeDelta = new Vector2(300f * k, TutDotsH * k);
+            tutorialDots.anchoredPosition = new Vector2(cx, -(block - TutDotsH * k) * 0.5f);
+        }
+
+        static bool IsPictoKind(string h) => h == "path" || h == "match3" || h == "bankFull" || h == "blocked" || h == "barrier" || h == "hud";
 
         // Chạm nhầm xe bị khoá: hộp chữ lắc.
         public void NudgeTutorial() { nudgeT = game.Config.tutorialNudgeTime; }
@@ -415,15 +487,19 @@ namespace CarMatch.Game
         {
             if (game == null) return;
             // đổi cỡ cửa sổ / xoay màn hình làm ô tên màn đổi bề rộng: thu chữ lại cho vừa 1 dòng
+            var bar = (RectTransform)titleText.transform.parent;   // thanh HUD rộng tối đa 1056 nhưng không rộng hơn Canvas (điện thoại dọc: Canvas chỉ ~980 px)
+            float barW = Mathf.Min(1056f, canvasRect.rect.width - 24f);
+            if (Mathf.Abs(bar.sizeDelta.x - barW) > 0.5f) { bar.sizeDelta = new Vector2(barW, bar.sizeDelta.y); Canvas.ForceUpdateCanvases(); }
             if (titleText.gameObject.activeInHierarchy && Mathf.Abs(titleText.rectTransform.rect.width - titleFitW) > 1f) FitTitle();
             if (tPanel.activeSelf) UpdateTutorialPanelAnim();
             if (!tutorialBox.activeSelf) return;
+            if (canvasRect.rect.size != tbLayoutFor) LayoutTutorialBox(tbHasPicto);   // xoay / đổi cỡ cửa sổ: dọc to thêm 10%
             float dt = Time.unscaledDeltaTime;
             tutAge += dt;
             float k = Ease.OutCubic(tutAge / Mathf.Max(0.01f, game.Config.tutorialTextSlideTime));
             tutorialContent.alpha = k;
             var content = (RectTransform)tutorialContent.transform;
-            content.anchoredPosition = new Vector2(0f, (1f - k) * -36f);
+            content.anchoredPosition = new Vector2(0f, TutLip * 0.5f + (1f - k) * -36f);   // +TutLip/2: nội dung (chừa lip đáy 8px) cân giữa MẶT thẻ; gán anchoredPosition làm nội dung về giữa hộp nên phải cộng lại
             float shake = 0f;
             if (nudgeT > 0f)
             {
@@ -475,6 +551,7 @@ namespace CarMatch.Game
             for (int i = 0; i < stars && i < winStars.Length; i++)
             {
                 WinStarsLit = i + 1;
+                AudioManager.Play(Sfx.StarPop, 1f + 0.12f * i);   // mỗi sao cao hơn sao trước
                 var s = winStars[i];
                 s.color = UiTheme.StarOn;
                 for (float t = 0f; t < cfg.starPopDuration; t += Time.unscaledDeltaTime)

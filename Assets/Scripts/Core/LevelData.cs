@@ -15,6 +15,9 @@ namespace CarMatch.Core
         public TutorialStep[] tutorialSteps;
         public CarData[] cars;
         public ObstacleData[] obstacles;   // rào chắn (có thể thiếu trong JSON cũ)
+        // Ngưỡng tính sao riêng của màn (tuỳ chọn). -1 hoặc thiếu key = dùng GameConfig.starMaxBank / starMaxBlocked; 0 là giá trị hợp lệ ("không được va chạm lần nào").
+        public int starMaxBank = -1;
+        public int starMaxBlocked = -1;
 
         // JsonUtility không dùng initializer khi JSON thiếu key (field = 0) nên phải chuẩn hóa lại.
         public void Normalize()

@@ -251,12 +251,10 @@ namespace CarMatch.Game
         public int praiseFontSize = 96;
         [Tooltip("Chữ khen bay lên bao nhiêu (đơn vị Canvas).")]
         public float praiseRise = 170f;
-        [Tooltip("Tính sao: 3 sao nếu bãi chờ đông nhất <= số này VÀ số lần chạm xe bị chặn <= star3MaxBlocked.")]
-        public int star3MaxBank = 4;
-        [Tooltip("Tính sao: số lần chạm xe bị chặn tối đa để được 3 sao.")]
-        public int star3MaxBlocked = 2;
-        [Tooltip("Tính sao: 2 sao nếu bãi chờ đông nhất <= số này (còn lại 1 sao).")]
-        public int star2MaxBank = 5;
+        [Tooltip("Sao 2: bãi chờ đông nhất không quá số xe này (mặc định cho mọi màn; JSON starMaxBank ghi đè theo màn).")]
+        public int starMaxBank = 5;
+        [Tooltip("Sao 3: số lần chạm vào xe bị chặn (va chạm) không quá số này (mặc định cho mọi màn; JSON starMaxBlocked ghi đè theo màn). Sao 1 = thắng màn.")]
+        public int starMaxBlocked = 2;
         [Tooltip("Khoảng cách giữa 2 ngôi sao hiện lần lượt trên bảng thắng (giây).")]
         public float starPopInterval = 0.35f;
         [Tooltip("Thời gian một ngôi sao nảy vào (giây).")]

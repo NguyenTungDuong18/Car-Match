@@ -10,12 +10,15 @@ namespace CarMatch.Core
     {
         // Chuỗi id xe (theo thứ tự chạm) để thắng, hoặc null nếu không tìm được (không giải được hoặc quá maxNodes).
         // DFS trên GameState.Clone(); nhớ trạng thái đã thất bại; bỏ nhánh thua (bãi đầy); thử nước ăn match trước.
-        public static List<int> Solve(LevelData level, int maxNodes = 200000)
+        public static List<int> Solve(LevelData level, int maxNodes = 200000) => Solve(new GameState(level), maxNodes);
+
+        // Giải tiếp từ một trạng thái đang chơi (không đổi `start`); dùng cho test đã chạm vài xe theo hướng dẫn.
+        public static List<int> Solve(GameState start, int maxNodes = 200000)
         {
             var seen = new HashSet<string>();
             var path = new List<int>();
             int nodes = 0;
-            return Dfs(new GameState(level), seen, path, ref nodes, maxNodes) ? path : null;
+            return Dfs(start.Clone(), seen, path, ref nodes, maxNodes) ? path : null;
         }
 
         static bool Dfs(GameState s, HashSet<string> seen, List<int> path, ref int nodes, int maxNodes)
@@ -52,7 +55,7 @@ namespace CarMatch.Core
         }
 
         // Số xe tối thiểu phải có cùng lúc trong bãi (đỉnh, tính cả xe thứ 3 vừa vào trước khi bộ 3 bị xoá, như RunStats.MaxBank)
-        // trên mọi lời giải thắng. -1 nếu không giải được hoặc vượt maxNodes. 3 sao khả thi khi kết quả <= star3MaxBank.
+        // trên mọi lời giải thắng. -1 nếu không giải được hoặc vượt maxNodes. Sao 2 (bãi) khả thi khi kết quả <= starMaxBank; sao 3 luôn khả thi nếu chơi không va chạm.
         // DFS nhớ (trạng thái -> đỉnh thấp nhất đã tới đó), cắt nhánh khi đỉnh hiện tại >= kết quả tốt nhất.
         public static int MinPeakBank(LevelData level, int maxNodes = 500000)
         {

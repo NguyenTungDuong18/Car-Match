@@ -98,8 +98,10 @@ namespace CarMatch.EditorTools
             r.Spare = r.MinPeak < 0 ? -1 : l.bankSize - r.MinPeak;
             r.LossRate = 100f * LevelSolver.RandomLossRate(l, RandomGames, RandomSeed);
             r.GreedyWins = LevelSolver.PlayGreedyMinId(l);
-            r.Star3 = r.MinPeak >= 0 && r.MinPeak <= cfg.star3MaxBank;
-            r.BestStars = r.MinPeak < 0 ? 0 : r.MinPeak <= cfg.star3MaxBank ? 3 : r.MinPeak <= cfg.star2MaxBank ? 2 : 1;
+            // Chơi hoàn hảo không va chạm lần nào (BlockedTaps = 0) nên sao 3 luôn đạt được; sao 2 cần MinPeakBank <= ngưỡng bãi của màn.
+            int bankLimit = l.starMaxBank >= 0 ? l.starMaxBank : cfg.starMaxBank;
+            r.Star3 = r.MinPeak >= 0 && r.MinPeak <= bankLimit;
+            r.BestStars = r.MinPeak < 0 ? 0 : r.MinPeak <= bankLimit ? 3 : 2;
             return r;
         }
 
@@ -129,7 +131,7 @@ namespace CarMatch.EditorTools
             h.AddRange(new[] { "mật độ (ô xe / số ô, %)", "số rào", "số rào vĩnh viễn", "danh sách rào (x,y:opensAfter)",
                 "số xe ra được ngay lúc đầu", "số xe bị chặn lúc đầu", "giải được", "độ dài lời giải", "lời giải (id xe)",
                 "đỉnh bãi của lời giải tìm được", "MinPeakBank", "chỗ trống dư (bankSize - MinPeakBank)",
-                $"RandomLossRate ({RandomGames} ván, seed {RandomSeed}, %)", "chơi tham lam id nhỏ nhất", "3 sao khả thi (MinPeakBank <= star3MaxBank)" });
+                $"RandomLossRate ({RandomGames} ván, seed {RandomSeed}, %)", "chơi tham lam id nhỏ nhất", "3 sao khả thi (MinPeakBank <= starMaxBank)" });
 
             var sb = new StringBuilder();
             sb.Append(string.Join(",", h.Select(Csv))).Append("\r\n");
@@ -271,7 +273,7 @@ namespace CarMatch.EditorTools
                 sb.AppendLine();
                 sb.AppendLine($"- Giải được: **{YesNo(r.Solvable)}**; chạy lại lời giải bằng `GameState` thì {(r.Solvable && r.SolutionWins ? "THẮNG" : "KHÔNG thắng")}.");
                 sb.AppendLine($"- Lời giải DFS ({r.Solution?.Count ?? 0} nước): `{(r.Solution == null ? "-" : string.Join("-", r.Solution))}`; đỉnh bãi của lời giải này: {r.SolutionPeak}.");
-                sb.AppendLine($"- MinPeakBank = **{r.MinPeak}**, chỗ trống dư = {r.Spare}, 3 sao khả thi: {YesNo(r.Star3)} (cần MinPeakBank <= {cfg.star3MaxBank}).");
+                sb.AppendLine($"- MinPeakBank = **{r.MinPeak}**, chỗ trống dư = {r.Spare}, 3 sao khả thi: {YesNo(r.Star3)} (cần MinPeakBank <= {(l.starMaxBank >= 0 ? l.starMaxBank : cfg.starMaxBank)}, vì chơi không va chạm lần nào thì tiêu chí va chạm luôn đạt).");
                 sb.AppendLine($"- Xe ra được ngay lúc đầu: {r.Exitable}, bị chặn: {r.Blocked}. Mật độ {F(r.Density)} %.");
                 sb.AppendLine($"- Thua khi chơi ngẫu nhiên: {F(r.LossRate)} %; chơi tham lam id nhỏ nhất: {(r.GreedyWins ? "thắng" : "thua")}.");
                 sb.AppendLine($"- Theo hướng: " + string.Join(", ", new[] { Direction.Up, Direction.Down, Direction.Left, Direction.Right }.Select(d => d + " " + (r.ByDir.TryGetValue(d, out int k) ? k : 0))) +
@@ -281,13 +283,13 @@ namespace CarMatch.EditorTools
 
             sb.AppendLine("## Công thức sao");
             sb.AppendLine();
-            sb.AppendLine($"`RunStats.Stars(star3Bank, star3Blocked, star2Bank)` (`Assets/Scripts/Core/Achievements.cs`), ngưỡng lấy từ `GameConfig`: `star3MaxBank` = {cfg.star3MaxBank}, `star3MaxBlocked` = {cfg.star3MaxBlocked}, `star2MaxBank` = {cfg.star2MaxBank}.");
+            sb.AppendLine($"`RunStats.Stars(maxBank, maxBlocked)` (`Assets/Scripts/Core/Achievements.cs`): mỗi sao một tiêu chí, số sao = 1 + số tiêu chí đạt. Ngưỡng mặc định lấy từ `GameConfig`: `starMaxBank` = {cfg.starMaxBank}, `starMaxBlocked` = {cfg.starMaxBlocked}; mỗi màn có thể ghi đè bằng `starMaxBank` / `starMaxBlocked` trong JSON (-1 hoặc thiếu = dùng mặc định).");
             sb.AppendLine();
-            sb.AppendLine("| Sao | Điều kiện |");
+            sb.AppendLine("| Sao | Tiêu chí |");
             sb.AppendLine("|---|---|");
-            sb.AppendLine($"| 3 | bãi chờ đông nhất (`MaxBank`) <= {cfg.star3MaxBank} VÀ số lần chạm xe bị chặn (`BlockedTaps`) <= {cfg.star3MaxBlocked} |");
-            sb.AppendLine($"| 2 | `MaxBank` <= {cfg.star2MaxBank} (không đủ điều kiện 3 sao) |");
-            sb.AppendLine("| 1 | còn lại (thắng là có ít nhất 1 sao) |");
+            sb.AppendLine("| 1 | thắng màn |");
+            sb.AppendLine($"| 2 | bãi chờ đông nhất (`MaxBank`) <= {cfg.starMaxBank} xe |");
+            sb.AppendLine($"| 3 | số lần chạm vào xe bị chặn / va chạm (`BlockedTaps`) <= {cfg.starMaxBlocked} lần |");
             sb.AppendLine();
             sb.AppendLine("`MaxBank` tính cả xe thứ 3 vừa vào trước khi bộ 3 bị xoá, cùng cách tính với `MinPeakBank`, nên cột \"Sao tối đa\" ở bảng tổng quan = sao cao nhất mà người chơi hoàn hảo (không chạm xe bị chặn) đạt được.");
             sb.AppendLine();

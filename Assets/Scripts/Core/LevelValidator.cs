@@ -16,6 +16,7 @@ namespace CarMatch.Core
             if (level == null) { errors.Add("Level null"); return errors; }
             if (level.width <= 0 || level.height <= 0) errors.Add($"width/height phải > 0 (hiện {level.width}x{level.height})");
             if (level.bankSize <= 0) errors.Add("bankSize phải > 0");
+            if (level.starMaxBank < -1 || level.starMaxBlocked < -1) errors.Add("starMaxBank/starMaxBlocked phải >= -1 (-1 = dùng GameConfig)");
             var cars = level.cars ?? new CarData[0];
 
             var occupied = new Dictionary<Vector2Int, int>();

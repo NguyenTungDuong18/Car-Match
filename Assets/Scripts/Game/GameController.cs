@@ -59,11 +59,21 @@ namespace CarMatch.Game
         public bool ResultShown => resultShown;
         public RunStats Stats => stats;
         public int LastStars { get; private set; }     // số sao của lần thắng gần nhất (công thức ở RunStats.Stars)
+        // Ngưỡng tính sao hiệu lực: giá trị riêng của màn (>= 0) hoặc mặc định ở GameConfig. Dùng chung cho tính sao lúc thắng và bảng tiêu chí.
+        public int StarMaxBank => CurrentLevel != null && CurrentLevel.starMaxBank >= 0 ? CurrentLevel.starMaxBank : config.starMaxBank;
+        public int StarMaxBlocked => CurrentLevel != null && CurrentLevel.starMaxBlocked >= 0 ? CurrentLevel.starMaxBlocked : config.starMaxBlocked;
         public TutorialRunner Tutorial => tutorial;
 
         void Awake()
         {
             QualitySettings.shadowDistance = config.shadowDistance;
+            if (Application.isMobilePlatform)   // điện thoại (kể cả WebGL trên trình duyệt di động): bóng cứng, độ phân giải bóng thấp, không MSAA
+            {
+                QualitySettings.shadows = ShadowQuality.HardOnly;
+                QualitySettings.shadowResolution = ShadowResolution.Low;
+                QualitySettings.antiAliasing = 0;
+            }
+            gameObject.AddComponent<AudioManager>();   // trước ui.Init để nút/bảng phát được tiếng ngay
             ui.Init(this);
         }
 
@@ -123,15 +133,26 @@ namespace CarMatch.Game
             if (State == null) return null;
             if (tutorial != null && tutorial.IsPanel) return null;   // bảng thông tin đang chờ mở / đang mở: bàn chơi đứng yên
             if (!views.TryGetValue(carId, out var v) || v == null || !v.OnBoard || v.BlockedBusy) return null;
-            if (IsLockedOut(carId)) { ui.Guide.Nudge(); ui.NudgeTutorial(); return null; }   // hướng dẫn khoá: chỉ nhắc nhẹ
+            if (IsLockedOut(carId)) { ui.Guide.Nudge(); ui.NudgeTutorial(); AudioManager.Play(Sfx.UiLocked); return null; }   // hướng dẫn khoá: chỉ nhắc nhẹ
 
+            bool bankOk0 = stats.BankOk(StarMaxBank), blockedOk0 = stats.BlockedOk(StarMaxBlocked);
             var r = State.TryTap(carId);
             MatchGroup group = null;
-            if (r.Outcome == TapOutcome.Exited) { group = HandleExit(v, r); UpdateBarriers(r); }
-            else if (r.Outcome == TapOutcome.Blocked) HandleBlocked(v, r);
+            if (r.Outcome == TapOutcome.Exited)
+            {
+                group = HandleExit(v, r); UpdateBarriers(r);
+                AudioManager.Play(Sfx.TapExit);
+                int free = State.BankSize - State.Bank.Count;   // sau khi ghép: chỗ trống thật còn lại
+                if (free == 2) AudioManager.Play(Sfx.Warn); else if (free == 1) AudioManager.Play(Sfx.Warn, 1.35f);
+            }
+            else if (r.Outcome == TapOutcome.Blocked) { HandleBlocked(v, r); AudioManager.Play(Sfx.Blocked); }
             else return r;
 
+            var step0 = tutorial?.Current;
+            bool scripted = r.Outcome == TapOutcome.Blocked && step0 != null && step0.advanceOn == "blocked" && step0.highlightCar == carId;
             stats.Record(r, config.comboTapWindow);
+            if (scripted) stats.BlockedTaps--;   // lần chạm bị chặn do hướng dẫn bắt làm: không tính là va chạm (không mất sao / thành tựu "Careful")
+            if ((bankOk0 && !stats.BankOk(StarMaxBank)) || (blockedOk0 && !stats.BlockedOk(StarMaxBlocked))) AudioManager.Play(Sfx.StarFail);   // vừa trượt một tiêu chí sao
             var guidePos = ui.Guide.Visible ? ui.Guide.TargetCanvas : WorldToCanvas(board.BankSlot(board.BankSize / 2));
             string stepPraise = null;
             if (tutorial != null && tutorial.OnTap(r)) { stepPraise = tutorial.LastCompleted?.praise; RefreshTutorialUi(); }
@@ -141,7 +162,7 @@ namespace CarMatch.Game
             if (State.Status == GameStatus.Won)
             {
                 if (CurrentIndex >= 0) Progress.MarkCleared(CurrentIndex);   // màn ngoài danh sách (-1) không ghi tiến trình
-                LastStars = stats.Stars(config.star3MaxBank, config.star3MaxBlocked, config.star2MaxBank);
+                LastStars = stats.Stars(StarMaxBank, StarMaxBlocked);
                 if (CurrentIndex >= 0) Progress.SetStars(CurrentIndex, LastStars);
                 unlocked.AddRange(Achievements.OnWin(LastStars, stats, tutorial != null && tutorial.IsFinished, CurrentIndex == Levels.Count - 1));
             }
@@ -188,7 +209,9 @@ namespace CarMatch.Game
             tutorial = level.isTutorial && level.tutorialSteps.Length > 0 ? new TutorialRunner(level.tutorialSteps) : null;
             idleTimer = 0f; resultShown = false;
 
-            cameraRig.Fit(board.Bounds, config.hudReserve + (tutorial != null ? config.tutorialReserve : 0f), config.bottomReserve);
+            float reserve = config.hudReserve + (tutorial != null ? config.tutorialReserve : 0f);
+            ui.Stars.Begin(StarMaxBank, StarMaxBlocked);
+            cameraRig.Fit(board.Bounds, reserve, config.bottomReserve, (cw, ch) => Mathf.Max(0f, StarPanelBottom(cw, ch) + 8f - reserve));   // bảng sao nằm dưới HUD/hộp hướng dẫn khi cửa sổ hẹp: chừa chỗ (tính lại mỗi lần đổi cỡ) để không đè bàn
             ui.ShowLevel(level, HasPrev, HasNext);
             RefreshTutorialUi();
         }
@@ -199,6 +222,7 @@ namespace CarMatch.Game
             foreach (var g in matches) if (!g.started) foreach (var id in g.unlocked) ui.Reward.Toast(id);
             if (viewRoot != null) Destroy(viewRoot.gameObject);
             viewRoot = null;
+            board?.DestroyOwnedMeshes();   // mesh gộp của static batching không tự mất theo viewRoot (rò dần -> lag)
             mats?.Destroy(); mats = null;
             views.Clear(); bankView.Clear(); matches.Clear(); barriers.Clear();
             tutorial = null;
@@ -224,7 +248,7 @@ namespace CarMatch.Game
             foreach (var b in State.Barriers)
                 if (barriers.TryGetValue(b.Cell, out var bv) && bv != null) bv.SetRemaining(State.SetsLeft(b));
             foreach (var cell in r.OpenedBarriers)
-                if (barriers.TryGetValue(cell, out var bv) && bv != null) bv.PlayOpen();
+                if (barriers.TryGetValue(cell, out var bv) && bv != null) { bv.PlayOpen(); AudioManager.Play(Sfx.BarrierOpen); }
         }
 
         MatchGroup HandleExit(CarView v, TapResult r)
@@ -268,7 +292,7 @@ namespace CarMatch.Game
             if (barrier != null)
                 travel = (gap - 1) * config.cellSize
                          + Mathf.Max(0.08f, 0.5f * (config.cellSize + config.carLengthGap) - barrier.HalfExtentAlong(dir) - 0.03f);
-            v.PlayBlocked(dir, travel, () => { if (blocker != null) blocker.PlayShake(dir); if (barrier != null) barrier.PlayShake(dir); });
+            v.PlayBlocked(dir, travel, () => { AudioManager.Play(barrier != null ? Sfx.BarrierHit : Sfx.Hit); if (blocker != null) blocker.PlayShake(dir); if (barrier != null) barrier.PlayShake(dir); });
         }
 
         void AssignBankTargets()
@@ -283,6 +307,7 @@ namespace CarMatch.Game
             UpdateGuide();
             UpdateTutorialPanel();
             UpdateBankMeter();
+            UpdateStarPanel();
             UpdateResult();
         }
 
@@ -291,7 +316,10 @@ namespace CarMatch.Game
             for (int i = matches.Count - 1; i >= 0; i--)
             {
                 var g = matches[i];
-                if (g.started || !g.cars.All(c => c != null && c.HasArrived)) continue;
+                if (g.started) continue;
+                bool arrived = true;
+                for (int k = 0; k < g.cars.Count && arrived; k++) arrived = g.cars[k] != null && g.cars[k].HasArrived;
+                if (!arrived) continue;
                 g.started = true;
                 ShowMatchRewards(g);
                 foreach (var c in g.cars)
@@ -317,6 +345,8 @@ namespace CarMatch.Game
             foreach (var c in g.cars) sum += c.transform.position;
             var pos = WorldToCanvas(sum / g.cars.Count) + new Vector2(0f, 150f);   // phía trên dãy bãi chờ, không đè xe đang chạy vào
             bool tut = g.praise != null;
+            AudioManager.Play(Sfx.Match, Mathf.Min(1.5f, 1f + 0.08f * Mathf.Max(0, g.combo - 1)));   // combo càng cao tiếng càng cao
+            if (g.combo >= 2) AudioManager.Play(Sfx.Combo);
             ui.Reward.Praise(tut ? g.praise : UiText.Praises[praiseCursor++ % UiText.Praises.Length], pos,
                 tut ? new Color(1f, 0.97f, 0.55f) : new Color(1f, 0.88f, 0.2f), tut ? 1.1f : 1f);
             if (g.combo >= 2) ui.Reward.Praise(string.Format(UiText.ComboFormat, g.combo), pos + new Vector2(0f, -120f), new Color(1f, 0.5f, 0.2f), 0.8f);
@@ -345,8 +375,12 @@ namespace CarMatch.Game
                     float hx = config.bankSlotSpacing * 0.5f, hz = config.cellSize * config.bankCarScale * 1.1f;
                     var s0 = board.BankSlot(0); var s1 = board.BankSlot(board.BankSize - 1);
                     Vector2 lo = new Vector2(float.MaxValue, float.MaxValue), hi = new Vector2(float.MinValue, float.MinValue);
-                    foreach (var w in new[] { new Vector3(s0.x - hx, s0.y, s0.z - hz), new Vector3(s0.x - hx, s0.y, s0.z + hz), new Vector3(s1.x + hx, s1.y, s1.z - hz), new Vector3(s1.x + hx, s1.y, s1.z + hz) })
-                    { var p = WorldToCanvas(w); lo = Vector2.Min(lo, p); hi = Vector2.Max(hi, p); }
+                    for (int k = 0; k < 4; k++)   // 4 góc ngoài của dãy ô (không tạo mảng mỗi frame)
+                    {
+                        var e = (k & 2) == 0 ? s0 : s1;
+                        var p = WorldToCanvas(new Vector3(e.x + ((k & 2) == 0 ? -hx : hx), e.y, e.z + ((k & 1) == 0 ? -hz : hz)));
+                        lo = Vector2.Min(lo, p); hi = Vector2.Max(hi, p);
+                    }
                     ui.Guide.Point((lo + hi) * 0.5f, (hi - lo) + new Vector2(40f, 40f), false, false);
                     break;
                 }
@@ -367,7 +401,7 @@ namespace CarMatch.Game
         {
             center = size = Vector2.zero;
             Bounds? b = null;
-            foreach (var r in v.GetComponentsInChildren<Renderer>())
+            foreach (var r in v.Renderers)
             {
                 if (b == null) b = r.bounds; else { var t = b.Value; t.Encapsulate(r.bounds); b = t; }
             }
@@ -411,6 +445,7 @@ namespace CarMatch.Game
             var s = tutorial.Current;
             ResolveHintColors(s, out var a, out var b, out bool barrier);
             ui.Guide.Hide(); ui.Hints.Clear();
+            AudioManager.Play(dir == 0 ? Sfx.PanelOpen : Sfx.Page);
             ui.SetTutorialPanel(s.text, s.hint, a, b, barrier, tutorial.PanelPage, tutorial.PanelPageCount, dir);
         }
 
@@ -468,7 +503,8 @@ namespace CarMatch.Game
         void PlaceBarrierBadge(Vector2 target, int setsLeft, Color col)
         {
             const float Gap = 6f, SideGap = 14f;
-            float BoxBottom = ui.TutorialBoxBottomFromTop;   // đáy THẬT của hộp hướng dẫn tính từ mép trên Canvas (đổi cỡ hộp trong SceneBuilder thì tự theo)
+            float BoxBottom = ui.TutorialBoxBottomFromTop;    // đáy THẬT của hộp hướng dẫn (đổi cỡ hộp thì tự theo)
+            if (ui.Stars.Visible) BoxBottom = Mathf.Max(BoxBottom, ui.RectInCanvas(ui.Stars.Rect).yMax);   // bảng sao nằm ngay dưới hộp khi cửa sổ hẹp: huy hiệu phải ở dưới nó
             var cr = ((RectTransform)ui.transform).rect;
             Vector2 lo = new Vector2(float.MaxValue, float.MaxValue), hi = new Vector2(float.MinValue, float.MinValue);
             float cs = config.cellSize;
@@ -548,6 +584,37 @@ namespace CarMatch.Game
             ui.Meter.Show(meterPos, d, State.Bank.Count, n);
         }
 
+        // Bảng tiêu chí sao: đọc rect THẬT của HUD (Bar) và hộp hướng dẫn. Đủ chỗ bên phải thanh HUD thì nằm góc trên phải ngang mép trên thanh;
+        // không đủ (cửa sổ hẹp, màn dọc) thì dính ngay dưới hộp hướng dẫn (nếu đang hiện) hoặc dưới thanh HUD, căn mép phải với phần tử đó. Luôn trong Canvas, không giao Bar/hộp.
+        const float StarMargin = 12f, StarGap = 10f;
+        void StarPlacement(float cw, bool portrait, bool boxShown, out float right, out float top, out Vector2 size)
+        {
+            size = ui.Stars.SizeFor(portrait ? StarPanel.PortraitScale : 1f);
+            float half = cw * 0.5f;
+            var bar = ui.BarRectFor(cw);
+            var box = boxShown ? ui.TutorialBoxRect(portrait, cw) : default;
+            var side = new Rect(half - StarMargin - size.x, bar.yMin, size.x, size.y);
+            if (half - bar.xMax >= size.x + 2f * StarMargin && !(boxShown && side.Overlaps(box))) { right = StarMargin; top = bar.yMin; return; }
+            var rf = boxShown ? box : bar;
+            top = rf.yMax + StarGap;
+            right = Mathf.Clamp(half - rf.xMax, StarMargin, Mathf.Max(StarMargin, cw - size.x - StarMargin));
+        }
+
+        float StarPanelBottom(float cw, float ch)
+        {
+            StarPlacement(cw, ch > cw, tutorial != null, out _, out float top, out var size);
+            return top + size.y;
+        }
+
+        void UpdateStarPanel()
+        {
+            if (State == null || CurrentLevel == null) { ui.Stars.Hide(); return; }
+            var cr = ((RectTransform)ui.transform).rect;
+            bool portrait = cr.height > cr.width;
+            StarPlacement(cr.width, portrait, ui.IsTutorialVisible, out float right, out float top, out _);
+            ui.Stars.Show(StarMaxBank, StarMaxBlocked, stats, right, top, portrait ? StarPanel.PortraitScale : 1f);
+        }
+
         bool IsAnimating()
         {
             if (matches.Count > 0) return true;
@@ -563,7 +630,9 @@ namespace CarMatch.Game
             idleTimer += Time.deltaTime;
             if (idleTimer < config.resultDelay) return;
             resultShown = true;
-            if (State.Status == GameStatus.Won) ui.ShowWin(!HasNext, LastStars); else ui.ShowLose();
+            bool won = State.Status == GameStatus.Won;
+            AudioManager.Play(won ? Sfx.Win : Sfx.Lose); AudioManager.Duck(won ? 3f : 2.5f);
+            if (won) ui.ShowWin(!HasNext, LastStars); else ui.ShowLose();
         }
 
         // ----- input: chuột + cảm ứng (legacy Input), gọi chung TapCar -----

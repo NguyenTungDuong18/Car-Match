@@ -25,7 +25,7 @@ namespace CarMatch.Tests
         [UnityTearDown]
         public IEnumerator TearDown()
         {
-            Time.timeScale = 1f;
+            Time.timeScale = 1f; AudioListener.volume = 1f;
             if (cfgBackup != null && gc != null) JsonUtility.FromJsonOverwrite(cfgBackup, gc.Config);   // GameConfig là asset: trả lại giá trị gốc
             cfgBackup = null;
             Progress.Reset();
@@ -35,6 +35,7 @@ namespace CarMatch.Tests
         [UnitySetUp]
         public IEnumerator Setup()
         {
+            AudioListener.volume = 0f;       // test không phát ra tiếng
             Progress.Reset();                // PlayerPrefs bền giữa các lần chạy: dọn trước khi nạp scene
             SceneManager.LoadScene("Main");
             yield return null;               // đợi scene cũ bị hủy hẳn, tránh bắt nhầm GameController cũ
@@ -368,9 +369,10 @@ namespace CarMatch.Tests
         {
             Assert.IsTrue(gc.LoadLevel(levelIndex));
             yield return null;
-            var sol = LevelSolver.Solve(gc.CurrentLevel);
-            Assert.IsNotNull(sol, "Solver không giải được màn " + gc.CurrentLevel.id);
+            Assert.IsNotNull(LevelSolver.Solve(gc.CurrentLevel), "Solver không giải được màn " + gc.CurrentLevel.id);
             yield return PassTutorialLock();
+            var sol = LevelSolver.Solve(gc.State);
+            Assert.IsNotNull(sol, "Solver không giải tiếp được màn " + gc.CurrentLevel.id);
             foreach (int id in sol)
             {
                 SkipPanel();
@@ -384,13 +386,18 @@ namespace CarMatch.Tests
             Assert.IsTrue(gc.UI.IsWinVisible, "Bảng Thắng không hiện ở màn " + gc.CurrentLevel.id);
         }
 
-        // Màn 3 có hướng dẫn: bước 1 khoá vào xe bị rào chặn. Chạm xe đó (bị chặn, state không đổi) để sang bước tự chơi.
+        // Màn 3 có hướng dẫn khoá xe (xe bị rào chặn, rồi 3 xe xanh lá mở rào): chạm đúng xe được chỉ ở từng bước khoá để sang phần tự chơi.
+        // Xong rồi thì trạng thái đã đổi: tính lời giải bằng LevelSolver.Solve(gc.State), không dùng lời giải của màn gốc.
         IEnumerator PassTutorialLock()
         {
-            var s = gc.Tutorial?.Current;
-            if (s == null || !s.lockToHighlight) yield break;
-            Assert.IsNotNull(gc.TapCar(s.highlightCar));
-            yield return WaitIdle();
+            for (int guard = 0; guard < 8; guard++)
+            {
+                SkipPanel();
+                var s = gc.Tutorial?.Current;
+                if (s == null || s.panel || !s.lockToHighlight) yield break;
+                Assert.IsNotNull(gc.TapCar(s.highlightCar));
+                yield return WaitIdle();
+            }
             SkipPanel();
         }
 
@@ -450,12 +457,13 @@ namespace CarMatch.Tests
 
             // Rào đang mở: chơi theo lời giải màn 3 tới lượt xoá bộ đầu tiên, chụp lúc rào đang nâng lên.
             Assert.IsTrue(gc.LoadLevel(2));
+            var free = JsonUtility.FromJson<LevelData>(JsonUtility.ToJson(gc.CurrentLevel));
+            free.isTutorial = false;   // hướng dẫn màn 3 tự mở rào bằng 3 xe xanh lá: chơi bản không hướng dẫn để bắt được lúc rào mở theo lời giải
+            Assert.IsTrue(gc.LoadLevel(free));
             yield return WaitIdle();
             var sol = LevelSolver.Solve(gc.CurrentLevel);
-            yield return PassTutorialLock();
             foreach (int id in sol)
             {
-                SkipPanel();
                 var r = gc.TapCar(id);
                 if (r.OpenedBarriers.Count > 0)
                 {
@@ -648,8 +656,8 @@ namespace CarMatch.Tests
         public IEnumerator Level1_ScriptWalksFourActionSteps_ThenPanel_ToWin_WithThreeStarsSaved()
         {
             yield return StartLevel1();
-            Assert.AreEqual(6, gc.Tutorial.Count);
-            Assert.AreEqual(4, gc.Tutorial.ActionCount, "4 bước thao tác + 2 trang bảng");
+            Assert.AreEqual(7, gc.Tutorial.Count);
+            Assert.AreEqual(4, gc.Tutorial.ActionCount, "4 bước thao tác + 3 trang bảng");
             Assert.AreEqual(4, gc.UI.TutorialDotCount, "Hàng chấm tiến độ trong hộp nhỏ: chỉ đếm bước thao tác");
             Assert.AreEqual(0, gc.UI.TutorialDotIndex);
             // sau mỗi lần chạm đúng kịch bản, bước tăng 1 (4 lần đầu); sau lần match tới bước bảng (4), đóng bảng thì xong hướng dẫn (6)
@@ -662,9 +670,12 @@ namespace CarMatch.Tests
                 if (r.Outcome == TapOutcome.Blocked) yield return WaitIdle(); else yield return null;
             }
             Assert.IsTrue(gc.Tutorial.IsPanel);
+            Assert.AreEqual(0, gc.Stats.BlockedTaps, "Lần chạm xe bị chặn do hướng dẫn bắt làm không tính là va chạm");
+            Assert.AreEqual("0/2", gc.UI.Stars.Count(2));
+            Assert.IsFalse(gc.UI.Stars.BlockedFailed);
             Assert.IsFalse(gc.Tutorial.IsFinished, "Chưa đóng bảng cuối thì chưa xong hướng dẫn");
             gc.CloseTutorialPanel();
-            Assert.AreEqual(6, gc.TutorialStepIndex);
+            Assert.AreEqual(7, gc.TutorialStepIndex);
             Assert.IsTrue(gc.Tutorial.IsFinished);
             Assert.IsFalse(gc.UI.IsTutorialVisible, "Sau khi đóng bảng cuối: không còn hộp hướng dẫn");
             for (int i = 4; i < Level1Script.Length; i++) { Assert.IsNotNull(gc.TapCar(Level1Script[i]), "Chơi tự do xe " + Level1Script[i]); yield return null; }
@@ -672,8 +683,8 @@ namespace CarMatch.Tests
             yield return WaitIdle();
             yield return WaitUntil(() => gc.UI.IsWinVisible, 4f, "Bảng Thắng");
             var cfg = gc.Config;
-            int expect = gc.Stats.MaxBank <= cfg.star3MaxBank && gc.Stats.BlockedTaps <= cfg.star3MaxBlocked ? 3 : gc.Stats.MaxBank <= cfg.star2MaxBank ? 2 : 1;
-            Assert.AreEqual(3, expect, "Kịch bản: bãi đông nhất 3 xe, chạm bị chặn 1 lần => 3 sao");
+            int expect = 1 + (gc.Stats.MaxBank <= cfg.starMaxBank ? 1 : 0) + (gc.Stats.BlockedTaps <= cfg.starMaxBlocked ? 1 : 0);
+            Assert.AreEqual(3, expect, "Kịch bản: bãi đông nhất 3 xe, va chạm 0 (lần chạm bị chặn là do hướng dẫn) => đạt cả 2 tiêu chí => 3 sao");
             Assert.AreEqual(expect, gc.LastStars);
             Assert.AreEqual(expect, gc.UI.WinStarsEarned);
             Assert.AreEqual(expect, Progress.Stars(0), "Sao phải lưu vào Progress");
@@ -734,7 +745,7 @@ namespace CarMatch.Tests
             yield return WaitUntil(() => gc.UI.IsTutorialPanelVisible, 6f, "Bảng mở sau bước match");
             Assert.IsTrue(gc.IsIdle);
             Assert.AreEqual(0, gc.UI.TutorialPanelPage);
-            Assert.AreEqual(2, gc.UI.TutorialPanelCount);
+            Assert.AreEqual(3, gc.UI.TutorialPanelCount);
             Assert.AreEqual("Đầy 7 ô là thua", gc.UI.TutorialPanelString);
             Assert.AreEqual("bankFull", gc.UI.PanelPicto.Kind);
             yield return Frames();
@@ -774,8 +785,8 @@ namespace CarMatch.Tests
             yield return StartLevel1();
             yield return OpenLevel1Panel();
             var ui = gc.UI;
-            // trang 1/2: mũi tên trái ẩn, mũi tên phải hiện, không có nút Chơi, 2 chấm
-            Assert.AreEqual(2, ui.PanelDotCount);
+            // trang 1/3: mũi tên trái ẩn, mũi tên phải hiện, không có nút Chơi, 3 chấm
+            Assert.AreEqual(3, ui.PanelDotCount);
             Assert.IsFalse(ui.PanelPrevVisible, "Trang đầu: mũi tên trái tắt");
             Assert.IsTrue(ui.PanelNextVisible);
             Assert.IsFalse(ui.PanelPlayVisible);
@@ -783,9 +794,17 @@ namespace CarMatch.Tests
             Assert.GreaterOrEqual(ui.PanelCard.sizeDelta.x, 800f);
             ui.PanelNextButton.onClick.Invoke();
             yield return Frames();
-            // trang 2/2 (cuối): ngôi sao lớn, mũi tên trái hiện, mũi tên phải thay bằng "Chơi!"
+            // trang 2/3: chú thích các nút HUD (hình "hud"), cả 2 mũi tên hiện, chưa có nút Chơi
             Assert.AreEqual(1, ui.TutorialPanelPage);
             Assert.AreEqual(5, gc.TutorialStepIndex);
+            Assert.AreEqual("hud", ui.PanelPicto.Kind);
+            Assert.IsFalse(ui.PanelStarVisible);
+            Assert.IsTrue(ui.PanelPrevVisible); Assert.IsTrue(ui.PanelNextVisible); Assert.IsFalse(ui.PanelPlayVisible);
+            ui.PanelNextButton.onClick.Invoke();
+            yield return Frames();
+            // trang 3/3 (cuối): ngôi sao lớn, mũi tên trái hiện, mũi tên phải thay bằng "Chơi!"
+            Assert.AreEqual(2, ui.TutorialPanelPage);
+            Assert.AreEqual(6, gc.TutorialStepIndex);
             Assert.AreEqual("Dọn hết xe để thắng!", ui.TutorialPanelString);
             Assert.IsTrue(ui.PanelPrevVisible);
             Assert.IsFalse(ui.PanelNextVisible);
@@ -793,12 +812,12 @@ namespace CarMatch.Tests
             AssertPlayBelowCard(ui);
             Assert.IsTrue(ui.PanelStarVisible, "Hint rỗng => ngôi sao lớn");
             Assert.AreEqual("", ui.PanelPicto.Kind);
-            // lật lại trang 1 rồi tới trang 2 lần nữa
-            ui.PanelPrevButton.onClick.Invoke();
+            // lật lại trang 1 rồi tới trang cuối lần nữa
+            ui.PanelPrevButton.onClick.Invoke(); ui.PanelPrevButton.onClick.Invoke();
             Assert.AreEqual(0, ui.TutorialPanelPage);
             Assert.AreEqual("bankFull", ui.PanelPicto.Kind);
             Assert.IsFalse(ui.PanelPrevVisible);
-            ui.PanelNextButton.onClick.Invoke();
+            ui.PanelNextButton.onClick.Invoke(); ui.PanelNextButton.onClick.Invoke();
             Assert.IsTrue(ui.PanelPlayVisible);
             // Chơi! => bảng tắt, không còn hộp hướng dẫn, chơi tiếp được
             ui.PanelPlayButton.onClick.Invoke();
@@ -847,7 +866,7 @@ namespace CarMatch.Tests
                 var canvas = (RectTransform)gc.UI.transform;
                 var cardBox = Bounds(canvas, gc.UI.PanelCard);
                 var dots = Bounds(canvas, gc.UI.PanelDots);
-                Assert.AreEqual(2, gc.UI.PanelDotCount);
+                Assert.AreEqual(3, gc.UI.PanelDotCount);
                 Assert.GreaterOrEqual(dots.yMin, cardBox.yMin + 12f, $"{w}x{h}: chấm trang nằm trên đáy thẻ");
                 Assert.LessOrEqual(dots.yMax, cardBox.yMax, $"{w}x{h}: chấm trang trong thẻ");
                 var txt = Bounds(canvas, (RectTransform)gc.UI.PanelCard.Find("Face/Content/Text"));
@@ -903,7 +922,7 @@ namespace CarMatch.Tests
             // L3: bảng đầu (1 trang, hint barrier) và bảng cuối (1 trang, ngôi sao)
             Assert.IsTrue(gc.LoadLevel(2));
             yield return Frames();
-            Assert.AreEqual(4, gc.Tutorial.Count);
+            Assert.AreEqual(6, gc.Tutorial.Count);
             Assert.IsNull(gc.TapCar(1), "Bước 1 khoá vào xe 0");
             Assert.AreEqual(TapOutcome.Blocked, gc.TapCar(0).Outcome);
             Assert.AreEqual(1, gc.TutorialStepIndex);
@@ -911,7 +930,7 @@ namespace CarMatch.Tests
             yield return WaitIdle();
             yield return WaitUntil(() => gc.UI.IsTutorialPanelVisible, 6f, "Bảng L3 sau bước rào chặn");
             Assert.AreEqual(1, gc.UI.TutorialPanelCount);
-            Assert.AreEqual("Rào mở sau 1 bộ", gc.UI.TutorialPanelString);
+            Assert.AreEqual("Ghép 3 xe cùng màu để mở rào", gc.UI.TutorialPanelString);
             Assert.AreEqual("barrier", gc.UI.PanelPicto.Kind);
             Assert.IsFalse(gc.UI.PanelPrevVisible); Assert.IsFalse(gc.UI.PanelNextVisible);
             Assert.AreEqual(0, gc.UI.PanelDotCount, "Một trang: không hàng chấm");
@@ -919,24 +938,20 @@ namespace CarMatch.Tests
             gc.UI.PanelPlayButton.onClick.Invoke();
             Assert.AreEqual(2, gc.TutorialStepIndex);
             Assert.IsFalse(gc.UI.IsTutorialPanelVisible);
-            Assert.IsTrue(gc.UI.IsTutorialVisible, "Bước thao tác 'Gom 1 bộ để mở rào' hiện lại hộp nhỏ");
-            Assert.AreEqual("Gom 1 bộ để mở rào", gc.UI.TutorialString);
-            Assert.AreEqual(2, gc.UI.TutorialDotCount);
+            Assert.IsTrue(gc.UI.IsTutorialVisible, "Bước chỉ xe đầu hiện hộp nhỏ");
+            Assert.AreEqual("Chạm xe xanh lá 1/3", gc.UI.TutorialString);
+            Assert.AreEqual(4, gc.UI.TutorialDotCount);
             Assert.AreEqual(1, gc.UI.TutorialDotIndex);
             yield return Frames();
-            Assert.IsTrue(gc.UI.Guide.Visible, "Tay chỉ vào rào");
+            Assert.IsTrue(gc.UI.Guide.Visible, "Tay chỉ vào xe");
             Assert.AreEqual("barrier", gc.UI.Hints.Kind);
-            // tự chơi theo lời giải tới khi rào mở => bảng cuối
-            var sol = LevelSolver.Solve(gc.CurrentLevel);
-            int at = 0;
-            for (; at < sol.Count; at++)
+            // 3 xe xanh lá theo hướng dẫn tới khi rào mở => bảng cuối
+            foreach (int id in new[] { 9, 10, 6 })
             {
-                var r = gc.TapCar(sol[at]);
-                Assert.IsNotNull(r);
-                if (r.OpenedBarriers.Count > 0) break;
+                Assert.IsNotNull(gc.TapCar(id));
                 yield return null;
             }
-            Assert.AreEqual(3, gc.TutorialStepIndex);
+            Assert.AreEqual(5, gc.TutorialStepIndex);
             Assert.IsFalse(gc.Tutorial.IsFinished);
             yield return WaitIdle();
             yield return WaitUntil(() => gc.UI.IsTutorialPanelVisible, 6f, "Bảng cuối L3");
@@ -948,7 +963,7 @@ namespace CarMatch.Tests
             Assert.IsFalse(gc.UI.IsTutorialVisible);
             // chơi nốt tới thắng (đã đóng bảng cuối nên có "Học trò giỏi")
             yield return WaitIdle();
-            for (at++; at < sol.Count; at++) { Assert.IsNotNull(gc.TapCar(sol[at])); yield return null; }
+            foreach (int id in LevelSolver.Solve(gc.State)) { Assert.IsNotNull(gc.TapCar(id)); yield return null; }
             Assert.AreEqual(GameStatus.Won, gc.State.Status);
             Assert.IsTrue(Achievements.IsUnlocked(Achievements.Student));
         }
@@ -964,34 +979,53 @@ namespace CarMatch.Tests
             Assert.IsFalse(gc.UI.Guide.FingerVisible);
         }
 
+        // Vị trí (toạ độ Canvas) của xe theo id, từ CarView đang trên bàn.
+        Vector2 CarCanvas(int id)
+        {
+            var v = Object.FindObjectsByType<CarView>(FindObjectsSortMode.None).First(c => c.Id == id);
+            var b = v.GetComponentsInChildren<Renderer>().Select(r => r.bounds).Aggregate((x, y) => { x.Encapsulate(y); return x; });
+            return gc.UI.ScreenToCanvas(gc.MainCamera.WorldToScreenPoint(b.center));
+        }
+
         [UnityTest]
-        public IEnumerator Level3_Tutorial_PointsAtBarrier_AdvancesWhenBarrierOpens()
+        public IEnumerator Level3_Tutorial_PointsAtEachGreenCar_NotBarrier_LocksOthers_AndOpensBarrier()
         {
             Assert.IsTrue(gc.LoadLevel(2));
             yield return null; yield return null;
-            Assert.AreEqual(4, gc.Tutorial.Count);
+            Assert.AreEqual(6, gc.Tutorial.Count);
             Assert.IsNull(gc.TapCar(1), "Bước 1 khoá vào xe 0");
             Assert.IsTrue(gc.UI.Guide.DimVisible);
             Assert.AreEqual(TapOutcome.Blocked, gc.TapCar(0).Outcome);
             Assert.AreEqual(1, gc.TutorialStepIndex, "Sau bước rào chặn là trang bảng");
             yield return WaitIdle();
-            yield return WaitUntil(() => gc.UI.IsTutorialPanelVisible, 6f, "Bảng 'Rào mở sau 1 bộ'");
+            yield return WaitUntil(() => gc.UI.IsTutorialPanelVisible, 6f, "Bảng 'Ghép 3 xe cùng màu để mở rào'");
             gc.CloseTutorialPanel();
             Assert.AreEqual(2, gc.TutorialStepIndex);
-            yield return new WaitForSecondsRealtime(0.8f);
-            Assert.IsTrue(gc.UI.Guide.Visible);
-            Assert.IsFalse(gc.UI.Guide.DimVisible);
             var barrierCanvas = gc.UI.ScreenToCanvas(gc.MainCamera.WorldToScreenPoint(gc.BarrierAt(new Vector2Int(2, 2)).transform.position));
-            Assert.Less(Vector2.Distance(gc.UI.Guide.TargetCanvas, barrierCanvas), 120f, "Ngón tay phải chỉ vào rào");
-            // tự chơi theo lời giải: tới lúc rào mở thì sang bảng cuối
-            foreach (int id in LevelSolver.Solve(gc.CurrentLevel))
+            int[] ids = { 9, 10, 6 };
+            for (int k = 0; k < 3; k++)
             {
-                var r = gc.TapCar(id);
-                Assert.IsNotNull(r);
-                if (r.OpenedBarriers.Count > 0) { Assert.AreEqual(3, gc.TutorialStepIndex, "Rào mở => qua trang bảng cuối"); break; }
-                Assert.AreEqual(2, gc.TutorialStepIndex);
-                yield return null;
+                Assert.AreEqual(2 + k, gc.TutorialStepIndex);
+                Assert.AreEqual("Chạm xe xanh lá " + (k + 1) + "/3", gc.UI.TutorialString);
+                yield return new WaitForSecondsRealtime(0.8f);
+                Assert.IsTrue(gc.UI.Guide.Visible);
+                Assert.IsTrue(gc.UI.Guide.DimVisible, "Bước chỉ xe khoá: nền tối quanh xe");
+                var carCanvas = CarCanvas(ids[k]);
+                Assert.Less(Vector2.Distance(gc.UI.Guide.TargetCanvas, carCanvas), 120f, "Ngón tay phải chỉ vào xe " + ids[k]);
+                Assert.Less(Vector2.Distance(gc.UI.Guide.TargetCanvas, carCanvas), Vector2.Distance(gc.UI.Guide.TargetCanvas, barrierCanvas), "Tay chỉ xe, không chỉ rào");
+                Assert.IsNull(gc.TapCar(1), "Xe 1 bị khoá");
+                Assert.IsNull(gc.TapCar(2), "Xe 2 cũng ra được nhưng bị khoá");
+                var r = gc.TapCar(ids[k]);
+                Assert.AreEqual(TapOutcome.Exited, r.Outcome);
+                Assert.AreEqual(k == 2 ? 1 : 0, r.OpenedBarriers.Count);
+                yield return WaitIdle();
             }
+            Assert.AreEqual(5, gc.TutorialStepIndex, "3 xe cùng màu mở rào => qua trang bảng cuối");
+            Assert.AreEqual(0, gc.BarrierViewCount);
+            yield return WaitUntil(() => gc.UI.IsTutorialPanelVisible, 6f, "Bảng cuối L3");
+            gc.CloseTutorialPanel();
+            foreach (int id in LevelSolver.Solve(gc.State)) { Assert.IsNotNull(gc.TapCar(id)); yield return null; }
+            Assert.AreEqual(GameStatus.Won, gc.State.Status);
             yield return WaitIdle();
         }
 
@@ -1014,25 +1048,41 @@ namespace CarMatch.Tests
         }
 
         [UnityTest]
-        public IEnumerator Stars_FollowFormula_TwoAndOne()
+        public IEnumerator Stars_FollowFormula_EachStarOneCriterion()
         {
-            // 2 sao: bãi đông nhất 5 (tính cả xe thứ 3 vừa vào), không chạm bị chặn
+            // 3 sao: bãi đông nhất 5 (tính cả xe thứ 3 vừa vào) <= 5, không chạm bị chặn lần nào
             Assert.IsTrue(gc.LoadLevel(Row(91, 7, "Red", "Red", "Blue", "Green", "Red", "Blue", "Green", "Blue", "Green")));
             yield return null;
             yield return TapAll(9);
             Assert.AreEqual(5, gc.Stats.MaxBank);
+            Assert.AreEqual(3, gc.LastStars);
+            yield return WaitIdle();
+            yield return WaitUntil(() => gc.UI.IsWinVisible, 4f, "Bảng thắng 3 sao");
+            Assert.AreEqual(3, gc.UI.WinStarsEarned);
+            yield return WaitUntil(() => gc.UI.WinStarsLit == 3, 3f, "3 sao sáng");
+
+            // 2 sao: bãi đông nhất 6 > 5 (trượt tiêu chí bãi), không va chạm (đạt tiêu chí va chạm)
+            Assert.IsTrue(gc.LoadLevel(Row(93, 7, "Red", "Blue", "Green", "Yellow", "Red", "Red", "Blue", "Blue", "Green", "Green", "Yellow", "Yellow")));
+            yield return null;
+            yield return TapAll(12);
+            Assert.AreEqual(GameStatus.Won, gc.State.Status);
+            Assert.AreEqual(6, gc.Stats.MaxBank);
+            Assert.AreEqual(0, gc.Stats.BlockedTaps);
             Assert.AreEqual(2, gc.LastStars);
             yield return WaitIdle();
             yield return WaitUntil(() => gc.UI.IsWinVisible, 4f, "Bảng thắng 2 sao");
             Assert.AreEqual(2, gc.UI.WinStarsEarned);
             yield return WaitUntil(() => gc.UI.WinStarsLit == 2, 3f, "2 sao sáng");
 
-            // 1 sao: bãi đông nhất 9
-            Assert.IsTrue(gc.LoadLevel(Row(92, 9, "Red", "Blue", "Green", "Yellow", "Red", "Blue", "Green", "Yellow", "Red", "Blue", "Green", "Yellow")));
+            // 1 sao: bãi đông nhất 9 > 5 và 3 lần chạm xe bị chặn > 2 (màn 1 không hướng dẫn, ghi đè ngưỡng bãi = 2)
+            yield return StartLevel1Free();
+            var copy = JsonUtility.FromJson<LevelData>(JsonUtility.ToJson(gc.CurrentLevel));
+            copy.starMaxBank = 2;
+            Assert.IsTrue(gc.LoadLevel(copy));
             yield return null;
-            yield return TapAll(12);
+            for (int i = 0; i < 3; i++) { Assert.AreEqual(TapOutcome.Blocked, gc.TapCar(3).Outcome); yield return WaitIdle(); }
+            yield return PlayLevel1Script();   // thêm 1 lần chạm bị chặn nữa, bãi đông nhất 3 > 2
             Assert.AreEqual(GameStatus.Won, gc.State.Status);
-            Assert.AreEqual(9, gc.Stats.MaxBank);
             Assert.AreEqual(1, gc.LastStars);
             yield return WaitIdle();
             yield return WaitUntil(() => gc.UI.IsWinVisible, 4f, "Bảng thắng 1 sao");
@@ -1188,8 +1238,8 @@ namespace CarMatch.Tests
             }
             var canvasRt = (RectTransform)gc.UI.transform;
             Assert.LessOrEqual(br.yMax, canvasRt.rect.height * 0.5f - gc.UI.TutorialBoxBottomFromTop + 1f, "Huy hiệu dưới đáy hộp hướng dẫn");
-            // mở rào bằng lời giải: huy hiệu biến mất
-            foreach (int id in LevelSolver.Solve(gc.CurrentLevel))
+            // mở rào bằng 3 xe xanh lá của hướng dẫn: huy hiệu biến mất
+            foreach (int id in new[] { 9, 10, 6 })
             {
                 var r = gc.TapCar(id);
                 Assert.IsNotNull(r);
@@ -1276,6 +1326,230 @@ namespace CarMatch.Tests
             }
         }
 
+        // ----- bảng tiêu chí sao (HUD góc trên phải) -----
+
+        [UnityTest]
+        public IEnumerator StarPanel_ShowsCriteriaAndLiveCounts_FailsAfterThirdBlockedTap()
+        {
+            Assert.IsFalse(gc.UI.Stars.Visible, "Sảnh: không có bảng tiêu chí");
+            yield return StartLevel1Free();
+            yield return Frames();
+            var sp = gc.UI.Stars;
+            Assert.IsTrue(sp.Visible);
+            Assert.AreEqual(UiText.StarGoalWin, sp.Label(0));
+            Assert.AreEqual("Bãi chờ tối đa 5 xe", sp.Label(1));
+            Assert.AreEqual("Va chạm tối đa 2 lần", sp.Label(2));
+            Assert.AreEqual("0/5", sp.Count(1)); Assert.AreEqual("0/2", sp.Count(2));
+            Assert.IsFalse(sp.BankFailed); Assert.IsFalse(sp.BlockedFailed);
+            Assert.IsTrue(sp.LabelsFit, "Chữ phải vừa dòng");
+            foreach (var g in sp.GetComponentsInChildren<UnityEngine.UI.Graphic>(true)) Assert.IsFalse(g.raycastTarget, g.name);
+            Assert.IsNotNull(gc.TapCar(0)); yield return Frames(2);
+            Assert.AreEqual("1/5", sp.Count(1), "Bãi chờ đếm trực tiếp");
+            for (int i = 1; i <= 3; i++)
+            {
+                Assert.AreEqual(TapOutcome.Blocked, gc.TapCar(3).Outcome);
+                yield return WaitIdle();
+                Assert.AreEqual(i + "/2", sp.Count(2));
+                Assert.AreEqual(i > 2, sp.BlockedFailed, "Trượt tiêu chí va chạm đúng lúc chạm lần thứ 3");
+            }
+            Assert.IsTrue(sp.CrossVisible(2)); Assert.IsFalse(sp.CrossVisible(1));
+            yield return WaitUntil(() => sp.RowAlpha(2) < 0.9f, 2f, "Dòng trượt mờ đi");
+            Assert.AreEqual(1f, sp.RowAlpha(1), 0.01f);
+            Assert.IsFalse(sp.BankFailed);
+            gc.Restart(); yield return Frames(2);
+            Assert.AreEqual("0/2", sp.Count(2), "Chơi lại: đếm về 0");
+            Assert.IsFalse(sp.BlockedFailed); Assert.IsFalse(sp.CrossVisible(2));
+            gc.ShowLobby(); yield return Frames(2);
+            Assert.IsFalse(sp.Visible, "Về sảnh: ẩn bảng");
+        }
+
+        [UnityTest]
+        public IEnumerator StarPanel_ScriptedBlockedTap_InTutorial_NotCounted_ButOtherBlockedTapsAre()
+        {
+            // màn 1: bước 2 bắt chạm xe 3 (bị chặn) -> không tính
+            yield return StartLevel1();
+            Assert.IsNotNull(gc.TapCar(0)); yield return WaitIdle();
+            Assert.AreEqual(TapOutcome.Blocked, gc.TapCar(3).Outcome); yield return WaitIdle();
+            Assert.AreEqual(0, gc.Stats.BlockedTaps);
+            yield return Frames();
+            Assert.AreEqual("0/2", gc.UI.Stars.Count(2));
+            Assert.AreEqual(2, gc.TutorialStepIndex, "Đã qua bước chặn");
+            // màn 3: bước 1 bắt chạm xe 0 (bị rào chặn) -> không tính
+            Assert.IsTrue(gc.LoadLevel(2)); yield return Frames(2);
+            Assert.AreEqual(TapOutcome.Blocked, gc.TapCar(0).Outcome); yield return WaitIdle();
+            Assert.AreEqual(0, gc.Stats.BlockedTaps);
+            yield return Frames();
+            Assert.AreEqual("0/2", gc.UI.Stars.Count(2));
+            // chạm bị chặn NGOÀI hướng dẫn (màn không hướng dẫn) vẫn tính
+            yield return StartLevel1Free();
+            Assert.AreEqual(TapOutcome.Blocked, gc.TapCar(3).Outcome); yield return WaitIdle();
+            Assert.AreEqual(1, gc.Stats.BlockedTaps);
+            yield return Frames();
+            Assert.AreEqual("1/2", gc.UI.Stars.Count(2));
+        }
+
+        [UnityTest]
+        public IEnumerator StarThresholds_PerLevelOverride_FeedPanelAndWinStars()
+        {
+            yield return StartLevel1();
+            Assert.AreEqual(gc.Config.starMaxBank, gc.StarMaxBank, "Không ghi đè: dùng GameConfig");
+            Assert.AreEqual(gc.Config.starMaxBlocked, gc.StarMaxBlocked);
+            var copy = JsonUtility.FromJson<LevelData>(JsonUtility.ToJson(gc.CurrentLevel));
+            copy.isTutorial = false; copy.starMaxBank = 3; copy.starMaxBlocked = 0;   // 0 = không được va chạm lần nào
+            Assert.IsTrue(gc.LoadLevel(copy));
+            yield return Frames();
+            Assert.AreEqual(3, gc.StarMaxBank); Assert.AreEqual(0, gc.StarMaxBlocked);
+            Assert.AreEqual("Bãi chờ tối đa 3 xe", gc.UI.Stars.Label(1));
+            Assert.AreEqual("Va chạm tối đa 0 lần", gc.UI.Stars.Label(2));
+            for (int r = 0; r < 3; r++) Assert.AreEqual(Mathf.RoundToInt(28f * gc.UI.Stars.Scale), gc.UI.Stars.LabelSize(r), "Chữ không bị thu nhỏ khi còn vừa dòng (dòng " + r + ")");
+            Assert.AreEqual("0/0", gc.UI.Stars.Count(2));
+            yield return PlayLevel1Script();   // kịch bản có 1 lần chạm xe bị chặn, bãi đông nhất 3 xe (màn đã tắt hướng dẫn nên lần chạm đó tính là va chạm)
+            yield return WaitUntil(() => gc.UI.IsWinVisible, 6f, "Bảng Thắng");
+            Assert.AreEqual(1, gc.Stats.BlockedTaps);
+            Assert.AreEqual(2, gc.LastStars, "Đạt bãi (3 <= 3), trượt va chạm (1 > 0) => 2 sao");
+            Assert.IsTrue(gc.UI.Stars.BlockedFailed); Assert.IsFalse(gc.UI.Stars.BankFailed);
+        }
+
+        // ----- bố cục bảng sao + hộp hướng dẫn nhỏ ở nhiều cỡ cửa sổ -----
+
+        static readonly (int w, int h)[] LayoutSizes = { (1920, 1080), (1366, 768), (1280, 800), (1024, 768), (1440, 900), (812, 375), (375, 812), (1080, 1920) };
+
+        RenderTexture ResizeTo(int w, int h)
+        {
+            var rt = new RenderTexture(w, h, 24);
+            gc.MainCamera.targetTexture = rt; gc.UiCamera.targetTexture = rt;
+            return rt;
+        }
+
+        void ReleaseSize(RenderTexture rt)
+        {
+            gc.MainCamera.targetTexture = null; gc.UiCamera.targetTexture = null;
+            rt.Release(); Object.Destroy(rt);
+        }
+
+        [UnityTest]
+        public IEnumerator StarPanel_NeverOverlapsHudOrTutorialBox_AndStaysInCanvas_AtAllWindowSizes()
+        {
+            foreach (bool tutorial in new[] { true, false })
+            {
+                if (tutorial) yield return StartLevel1(); else { Assert.IsTrue(gc.LoadLevel(1)); yield return Frames(); }
+                foreach (var (w, h) in LayoutSizes)
+                {
+                    var rt = ResizeTo(w, h);
+                    yield return Frames(); yield return Frames();
+                    var ui = gc.UI; var canvas = (RectTransform)ui.transform;
+                    string who = $"{w}x{h} {(tutorial ? "màn 1" : "màn 2")}: ";
+                    Assert.IsTrue(ui.Stars.Visible, who + "bảng sao hiện");
+                    var sp = ui.RectInCanvas(ui.Stars.Rect); var bar = ui.BarRect;
+                    Assert.IsFalse(sp.Overlaps(bar), who + "bảng sao đè thanh HUD " + sp + " / " + bar);
+                    if (tutorial) { Assert.IsTrue(ui.IsTutorialVisible); var box = ui.RectInCanvas(ui.TutorialBoxRt); Assert.IsFalse(sp.Overlaps(box), who + "bảng sao đè hộp hướng dẫn " + sp + " / " + box); }
+                    float hw = canvas.rect.width * 0.5f;
+                    Assert.GreaterOrEqual(sp.xMin, -hw - 0.5f, who + "trong Canvas (trái)"); Assert.LessOrEqual(sp.xMax, hw + 0.5f, who + "trong Canvas (phải)");
+                    Assert.GreaterOrEqual(sp.yMin, -0.5f, who + "trong Canvas (trên)"); Assert.LessOrEqual(sp.yMax, canvas.rect.height + 0.5f, who + "trong Canvas (dưới)");
+                    Assert.IsTrue(ui.Stars.LabelsFit, who + "chữ vừa dòng");
+                    bool portrait = canvas.rect.height > canvas.rect.width;
+                    if (portrait) // màn dọc: dính ngay dưới phần tử phía trên, mép phải trùng
+                    {
+                        var above = tutorial ? ui.RectInCanvas(ui.TutorialBoxRt) : bar;
+                        Assert.AreEqual(above.yMax, sp.yMin, 12.5f, who + "dính dưới hộp/HUD"); Assert.GreaterOrEqual(sp.yMin, above.yMax - 0.5f);
+                        Assert.AreEqual(Mathf.Min(above.xMax, hw - 12f), sp.xMax, 1f, who + "mép phải trùng (kẹp trong Canvas khi thanh HUD rộng hơn Canvas hẹp)");
+                    }
+                    ReleaseSize(rt);
+                }
+            }
+            yield return Frames();
+        }
+
+        // Hộp hướng dẫn nhỏ: dọc to thêm 10%; khung hình có lề trên = dưới = trái; hình trong khung cân giữa; chữ + chấm cân giữa vùng còn lại.
+        [UnityTest]
+        public IEnumerator TutorialBox_EvenFrames_CenteredPicto_AndTenPercentBiggerOnPortrait()
+        {
+            foreach (var (w, h) in new[] { (1080, 1920), (1920, 1080) })
+            {
+                gc.ShowLobby(); yield return Frames();
+                var rt = ResizeTo(w, h);
+                yield return StartLevel1(); yield return Frames(); yield return Frames();
+                var ui = gc.UI; var canvas = (RectTransform)ui.transform;
+                bool portrait = h > w;
+                for (int step = 0; step < 4; step++)
+                {
+                    yield return new WaitForSecondsRealtime(0.6f);   // chữ trượt vào xong (tutorialTextSlideTime)
+                    CheckTutorialBox(ui, canvas, portrait, $"{w}x{h} màn 1 bước {step + 1}");
+                    if (step < 3) { var r = gc.TapCar(Level1Script[step]); Assert.IsNotNull(r); if (r.Outcome == TapOutcome.Blocked) yield return WaitIdle(); else yield return null; }
+                }
+                // màn 3: bước chặn bởi rào + bước "barrier" sau bảng
+                Assert.IsTrue(gc.LoadLevel(2)); yield return Frames(3); yield return new WaitForSecondsRealtime(0.6f);
+                CheckTutorialBox(ui, canvas, portrait, $"{w}x{h} màn 3 bước 1");
+                Assert.AreEqual(TapOutcome.Blocked, gc.TapCar(0).Outcome);
+                yield return WaitIdle();
+                yield return WaitUntil(() => ui.IsTutorialPanelVisible, 6f, "Bảng màn 3");
+                gc.CloseTutorialPanel(); yield return Frames(3); yield return new WaitForSecondsRealtime(0.6f);
+                Assert.AreEqual("barrier", ui.Picto.Kind);
+                CheckTutorialBox(ui, canvas, portrait, $"{w}x{h} màn 3 bước barrier");
+                ReleaseSize(rt);
+            }
+            yield return Frames();
+        }
+
+        void CheckTutorialBox(GameUI ui, RectTransform canvas, bool portrait, string who)
+        {
+            Assert.IsTrue(ui.IsTutorialVisible, who);
+            var box = ui.RectInCanvas(ui.TutorialBoxRt);
+            Assert.AreEqual(portrait ? 920f * 1.1f : 920f, box.width, 1f, who + ": bề rộng hộp");
+            Assert.AreEqual(portrait ? 150f * 1.1f : 150f, box.height, 1f, who + ": chiều cao hộp");
+            Assert.AreEqual(portrait ? 62 : 56, ui.TutorialTextUi.fontSize, who + ": cỡ chữ");
+            Assert.AreEqual(ui.TutorialBoxBottomFromTop, box.yMax, 1f, who + ": đáy hộp = TutorialBoxBottomFromTop");
+            var frame = ui.RectInCanvas(ui.TutorialPictoFrame);
+            float faceBottom = box.yMax - 8f;   // lip đáy 8px
+            float top = frame.yMin - box.yMin, bottom = faceBottom - frame.yMax, left = frame.xMin - box.xMin;
+            Assert.AreEqual(top, bottom, 2f, who + ": lề trên = lề dưới (hộp " + box + ", khung " + frame + ", content " + ((RectTransform)ui.TutorialTextUi.transform.parent).anchoredPosition + " " + ui.RectInCanvas((RectTransform)ui.TutorialTextUi.transform.parent) + " pf " + ui.TutorialPictoFrame.anchoredPosition + ui.TutorialPictoFrame.anchorMin + ui.TutorialPictoFrame.pivot + ui.TutorialPictoFrame.parent.name + ")");
+            Assert.AreEqual(top, left, 2f, who + ": lề trên = lề trái");
+            var pf = ui.Picto; Assert.IsTrue(ui.PictoVisible, who);
+            var off = pf.ContentOffset * (pf.transform.lossyScale.x / canvas.lossyScale.x);
+            Assert.LessOrEqual(Mathf.Abs(off.x), 4f, who + ": hình lệch tâm khung (x) " + off); Assert.LessOrEqual(Mathf.Abs(off.y), 4f, who + ": hình lệch tâm khung (y) " + off);
+            var content = pf.MeasureContent(); var fr = ((RectTransform)pf.transform).rect;
+            Assert.GreaterOrEqual(content.xMin, fr.xMin - 0.5f, who + ": hình trong khung"); Assert.LessOrEqual(content.xMax, fr.xMax + 0.5f, who);
+            Assert.GreaterOrEqual(content.yMin, fr.yMin - 0.5f, who); Assert.LessOrEqual(content.yMax, fr.yMax + 0.5f, who);
+            // chữ + chấm: cân giữa vùng bên phải khung (ngang) và giữa mặt thẻ (dọc)
+            var text = ui.RectInCanvas(ui.TutorialTextUi.rectTransform); var dots = ui.RectInCanvas(ui.TutorialDotsRt);
+            float regionMid = (frame.xMax + left + box.xMax - left) * 0.5f;
+            Assert.AreEqual(regionMid, text.center.x, 2f, who + ": chữ cân giữa vùng còn lại"); Assert.AreEqual(regionMid, dots.center.x, 2f, who + ": chấm cân giữa vùng còn lại");
+            float faceMid = (box.yMin + faceBottom) * 0.5f;
+            Assert.AreEqual(faceMid, (text.yMin + dots.yMax) * 0.5f, 2f, who + ": khối chữ + chấm cân giữa dọc");
+            Assert.GreaterOrEqual(dots.yMin, text.yMax - 0.5f, who + ": chấm dưới chữ");
+            Assert.LessOrEqual(ui.TutorialTextUi.preferredWidth, text.width + 1f, who + ": chữ vừa vùng");
+        }
+
+        // Trang "Các nút trên thanh": đủ 5 dòng đúng chữ, nằm trọn trong ô hình của bảng lớn, cân giữa; ở nhiều cỡ cửa sổ.
+        [UnityTest]
+        public IEnumerator TutorialPanel_HudPage_FiveRows_InsideFrame_Centered()
+        {
+            yield return StartLevel1();
+            yield return OpenLevel1Panel();
+            gc.UI.PanelNextButton.onClick.Invoke(); yield return Frames();
+            foreach (var (w, h) in new[] { (1080, 1920), (1920, 1080), (1280, 800), (1024, 768), (375, 812) })
+            {
+                var rt = ResizeTo(w, h);
+                yield return Frames(); yield return Frames();
+                var ui = gc.UI; var canvas = (RectTransform)ui.transform; var pp = ui.PanelPicto;
+                string who = $"{w}x{h}: ";
+                Assert.AreEqual("hud", pp.Kind, who);
+                var labels = pp.GetComponentsInChildren<UnityEngine.UI.Text>(false);
+                Assert.AreEqual(5, labels.Length, who + "5 dòng chú thích");
+                for (int i = 0; i < 5; i++) Assert.AreEqual(UiText.HudHelp[i], labels[i].text, who + "dòng " + i);
+                var bg = Bounds(canvas, ui.PanelPictoBg);
+                var c = pp.MeasureContent();
+                var lo = (Vector2)canvas.InverseTransformPoint(pp.transform.TransformPoint(c.min)); var hi = (Vector2)canvas.InverseTransformPoint(pp.transform.TransformPoint(c.max));
+                var inCanvas = Rect.MinMaxRect(lo.x, lo.y, hi.x, hi.y);
+                Assert.GreaterOrEqual(inCanvas.xMin, bg.xMin, who + "nội dung trong ô hình (trái)"); Assert.LessOrEqual(inCanvas.xMax, bg.xMax, who + "(phải)");
+                Assert.GreaterOrEqual(inCanvas.yMin, bg.yMin, who + "(dưới)"); Assert.LessOrEqual(inCanvas.yMax, bg.yMax, who + "(trên)");
+                Assert.AreEqual(bg.center.x, inCanvas.center.x, 4f, who + "cân giữa ngang"); Assert.AreEqual(bg.center.y, inCanvas.center.y, 4f, who + "cân giữa dọc");
+                foreach (var l in labels) Assert.LessOrEqual(l.preferredWidth, l.rectTransform.rect.width * 1.15f + 4f, who + "chữ không tràn dòng");
+                ReleaseSize(rt);
+            }
+            yield return Frames();
+        }
+
         // Ảnh cho đợt hướng dẫn/khen thưởng/thành tựu (dọc 1080x1920). Chạy bằng -testCategory Screenshots.
         [UnityTest, Category("Screenshots")]
         public IEnumerator CaptureRewardScreenshots()
@@ -1330,7 +1604,7 @@ namespace CarMatch.Tests
             gc.UI.ShowAchievements();
             yield return Shot("14_achievements", 0.4f);
 
-            // ----- màn 3: chỉ vào rào -----
+            // ----- màn 3: chỉ lần lượt 3 xe xanh lá -----
             gc.ShowLobby();
             Assert.IsTrue(gc.LoadLevel(2));
             yield return WaitIdle();
@@ -1338,7 +1612,7 @@ namespace CarMatch.Tests
             Assert.IsNotNull(gc.TapCar(0)); yield return WaitIdle();
             yield return WaitUntil(() => gc.UI.IsTutorialPanelVisible, 6f, "Bảng");
             gc.CloseTutorialPanel();
-            yield return Shot("16_level3_barrier_step");
+            yield return Shot("16_level3_car_step");
 
             // ----- HUD màn 5, bảng thua -----
             Assert.IsTrue(gc.LoadLevel(4));
@@ -1350,6 +1624,70 @@ namespace CarMatch.Tests
             yield return WaitIdle();
             yield return WaitUntil(() => gc.UI.IsLoseVisible, 4f, "Bảng thua");
             yield return Shot("18_lose_hint", 0.3f);
+        }
+
+        // ----- Chơi lâu không rò tài nguyên (game từng lag dần: mesh gộp của static batching không bao giờ bị huỷ) -----
+
+        static readonly string[] SoakNames = { "Mesh", "Material", "Texture2D", "Sprite", "GameObject", "Fx.Alive" };
+
+        static int[] SoakSnapshot() => new[]
+        {
+            Resources.FindObjectsOfTypeAll<Mesh>().Length, Resources.FindObjectsOfTypeAll<Material>().Length,
+            Resources.FindObjectsOfTypeAll<Texture2D>().Length, Resources.FindObjectsOfTypeAll<Sprite>().Length,
+            Resources.FindObjectsOfTypeAll<GameObject>().Length, Fx.Alive,
+        };
+
+        // Đợi hiệu ứng (khói, pop chữ, hạt, toast) tắt hết + vài khung để Destroy chờ được xử lý.
+        IEnumerator SoakSettle()
+        {
+            float t = 0;
+            var rw = gc.UI.Reward;
+            while ((Fx.Alive > 0 || rw.ActivePops > 0 || rw.ActivePieces > 0 || rw.ToastVisible || rw.ToastsPending > 0) && t < 8f)
+            { t += Time.unscaledDeltaTime; yield return null; }
+            yield return Frames(5);
+        }
+
+        // 1 vòng chơi: vào màn, chơi (thắng cả màn: nổ/PopBurst/RewardFx/toast), chơi lại + vài nước, về sảnh.
+        IEnumerator SoakRound(int round)
+        {
+            int idx = round % 5;
+            if (idx == 0)
+            {
+                Assert.IsTrue(gc.LoadLevel(0)); yield return null;
+                yield return PlayLevel1Script(); yield return WaitIdle();
+            }
+            else
+            {
+                yield return PlaySolution(idx);
+                Assert.IsTrue(gc.LoadLevel(idx)); yield return null;      // vào màn lại (như bấm lại từ sảnh)
+                gc.Restart(); yield return null;                           // chơi lại
+                yield return PassTutorialLock();
+                var sol = LevelSolver.Solve(gc.State);
+                for (int i = 0; i < 4 && i < sol.Count; i++) { SkipPanel(); gc.TapCar(sol[i]); yield return null; }
+                yield return WaitIdle();
+            }
+            gc.ShowLobby(); yield return null;
+        }
+
+        [UnityTest, Timeout(900000)]
+        public IEnumerator Soak_RepeatedPlay_NoResourceGrowth()
+        {
+            const int Warmup = 5, Rounds = 15;
+            for (int r = 0; r < Warmup; r++) yield return SoakRound(r);   // 1 vòng đủ 5 màn: tạo hết thứ cache lười (sprite UI, mesh dùng chung...)
+            yield return SoakSettle();
+            var baseline = SoakSnapshot();
+            var log = new System.Text.StringBuilder("[SOAK] " + string.Join(" | ", SoakNames) + "\n[SOAK] baseline: " + string.Join(" | ", baseline));
+            for (int r = 0; r < Rounds; r++)
+            {
+                yield return SoakRound(Warmup + r);
+                yield return SoakSettle();
+                log.Append("\n[SOAK] after round " + (r + 1) + ": " + string.Join(" | ", SoakSnapshot()));
+            }
+            var end = SoakSnapshot();
+            Debug.Log(log.ToString());
+            for (int i = 0; i < end.Length; i++)
+                Assert.LessOrEqual(end[i] - baseline[i], 0, $"{SoakNames[i]} tăng {baseline[i]} -> {end[i]} sau {Rounds} vòng chơi (rò tài nguyên)\n{log}");
+            Assert.AreEqual(0, Fx.Alive, "Còn hạt FX sống sau khi yên");
         }
 
         // Ảnh xe hơi (2 ô) + xe buýt (3 ô) đủ 4 hướng, đủ 4 màu x3. Chạy bằng -testCategory Screenshots.

@@ -17,6 +17,7 @@ namespace CarMatch.EditorTools
             PlayerSettings.WebGL.exceptionSupport = WebGLExceptionSupport.ExplicitlyThrownExceptionsOnly;
             PlayerSettings.WebGL.dataCaching = true;
             PlayerSettings.runInBackground = true;
+            PlayerSettings.WebGL.template = "PROJECT:CarMatch";   // Assets/WebGLTemplates/CarMatch: giới hạn devicePixelRatio trên điện thoại
 
             var sw = Stopwatch.StartNew();
             var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions

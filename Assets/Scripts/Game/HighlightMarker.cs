@@ -15,7 +15,7 @@ namespace CarMatch.Game
         Image rippleImg;
         Image hole, dimL, dimR, dimT, dimB, ringCircle, ringRect;
         Vector2 target, size, cur, curSize;
-        bool shown, circle, dim, snap, shadowOn;
+        bool shown, circle, dim, snap;
         float nudgeT, clock;
 
         public bool Visible => shown;
@@ -38,7 +38,6 @@ namespace CarMatch.Game
             shadow = UiArt.NewImage("FingerShadow", layer, UiArt.Hand, new Color(0f, 0f, 0f, 0.25f)).rectTransform;
             finger = UiArt.NewImage("Finger", layer, UiArt.Hand, Color.white).rectTransform;
             foreach (var rt in new[] { shadow, finger }) { rt.sizeDelta = Vector2.one * HandSize; rt.pivot = UiArt.HandPivot; }
-            shadowOn = !UiArt.HandHasShadow;   // ảnh PNG đã có bóng mềm: bỏ bóng đổ cứng bằng bản sao đen
             foreach (var im in new[] { dimL, dimR, dimT, dimB, hole, ringCircle, ringRect }) Center(im.rectTransform);
             Center(ripple); Center(shadow); Center(finger);
             Hide();
@@ -120,7 +119,7 @@ namespace CarMatch.Game
             nudgeT = Mathf.Max(0f, nudgeT - dt);
             var tip = cur + back * (HandBack * (1f - press)) + new Vector2(shake, 0f);
             float sc = 1f - 0.1f * press;
-            finger.gameObject.SetActive(true); shadow.gameObject.SetActive(shadowOn);
+            finger.gameObject.SetActive(true); shadow.gameObject.SetActive(true);
             finger.anchoredPosition = tip;
             shadow.anchoredPosition = tip + ShadowOffset;
             foreach (var rt in new[] { finger, shadow }) { rt.localScale = new Vector3(sx * sc, sc, 1f); rt.localRotation = Quaternion.Euler(0f, 0f, tilt); }

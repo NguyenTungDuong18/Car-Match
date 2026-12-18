@@ -93,3 +93,5 @@ MonoBehaviour:
   highlightColor: {r: 1, g: 0.9, b: 0.15, a: 1}
   baseMaterial: {fileID: 2100000, guid: bb231690f26c0ee4392aa19d41151349, type: 2}
   fxMaterial: {fileID: 2100000, guid: 7e3a91c4d5b24f6aa81c0d9e2f4b6a13, type: 2}
+  starMaxBank: 5
+  starMaxBlocked: 2

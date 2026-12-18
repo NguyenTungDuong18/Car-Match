@@ -6,7 +6,7 @@ namespace CarMatch.Game
 {
     // TutorialPicto nằm file riêng (scene tham chiếu script theo file; class phụ trong file khác tên dễ thành "missing script" khi Library đổi).
     // Hình minh hoạ động trong hộp hướng dẫn (thay câu dài): lặp vòng 2 giây theo thời gian không bị co.
-    // kind = path | match3 | bankFull | blocked | barrier. Mỗi kind dựng sẵn các hình trong "Stage" và một hàm tick(u), u = 0..1 trong vòng.
+    // kind = path | match3 | bankFull | blocked | barrier | hud. Mỗi kind dựng sẵn các hình trong "Stage" và một hàm tick(u), u = 0..1 trong vòng.
     public class TutorialPicto : MonoBehaviour
     {
         public const float Period = 2f;
@@ -15,6 +15,7 @@ namespace CarMatch.Game
         CanvasGroup stageGroup;
         System.Action<float> tick;
         float freeze = -1f, t0;
+        Text[] hudLabels; float[] hudWidths; float hudScale;
 
         public string Kind { get; private set; } = "";
         public float Loop { get; private set; }
@@ -28,7 +29,7 @@ namespace CarMatch.Game
         public void Show(string kind, Color a, Color b, bool blockerIsBarrier)
         {
             if (stage != null) { stage.gameObject.SetActive(false); Destroy(stage.gameObject); }
-            stage = null; tick = null; Kind = "";
+            stage = null; tick = null; Kind = ""; hudLabels = null;
             if (string.IsNullOrEmpty(kind)) return;
             stage = UiArt.NewRect("Stage", root);
             stage.anchorMin = Vector2.zero; stage.anchorMax = Vector2.one; stage.offsetMin = stage.offsetMax = Vector2.zero;
@@ -40,15 +41,57 @@ namespace CarMatch.Game
                 case "bankFull": BuildBankFull(); break;
                 case "blocked": BuildBlocked(a, b, blockerIsBarrier); break;
                 case "barrier": BuildBarrier(a); break;
+                case "hud": BuildHud(); break;
                 default: Destroy(stage.gameObject); stage = null; return;
             }
             Kind = kind; t0 = Time.unscaledTime; Loop = 0f;
             tick(0f);
+            Recenter();
         }
+
+        // Cân giữa: khung bao thật của mọi phần tử nhìn thấy trong cả vòng lặp (đo bằng cách chạy tick ở nhiều điểm) được dời về tâm khung, nên hình nào cũng cách đều 4 lề.
+        void Recenter()
+        {
+            stage.offsetMin = stage.offsetMax = Vector2.zero;
+            var r = MeasureContent();
+            if (r.width > 0f) stage.offsetMin = stage.offsetMax = root.rect.center - r.center;
+        }
+
+        // Khung bao (toạ độ cục bộ của khung picto) của các phần tử đang thấy (độ đậm >= 0.3 — gồm ô bãi nền mờ 0.42 —, không bị thu về 0, bỏ vòng/tia nổ chỉ thoáng qua) trong cả vòng lặp. Dùng cho Recenter và test.
+        public Rect MeasureContent()
+        {
+            if (stage == null || tick == null) return default;
+            var gs = stage.GetComponentsInChildren<Graphic>(false);
+            var c = new Vector3[4];
+            Vector2 lo = new Vector2(float.MaxValue, float.MaxValue), hi = new Vector2(float.MinValue, float.MinValue);
+            const int Samples = 25;
+            for (int i = 0; i < Samples; i++)
+            {
+                tick(i / (float)Samples);
+                foreach (var g in gs)
+                {
+                    float a = g.color.a; bool on = true;
+                    for (var t = g.transform; t != stage && t != null; t = t.parent)
+                    {
+                        if (!t.gameObject.activeSelf) { on = false; break; }
+                        var cg = t.GetComponent<CanvasGroup>(); if (cg != null) a *= cg.alpha;
+                    }
+                    if (!on || a < 0.3f || g.name == "BurstRing" || g.name == "Spark" || g.rectTransform.lossyScale.x < 0.001f * Mathf.Max(0.0001f, root.lossyScale.x)) continue;
+                    g.rectTransform.GetWorldCorners(c);
+                    foreach (var w in c) { var l = (Vector2)root.InverseTransformPoint(w); lo = Vector2.Min(lo, l); hi = Vector2.Max(hi, l); }
+                }
+            }
+            tick(Loop);
+            return hi.x < lo.x ? default : Rect.MinMaxRect(lo.x, lo.y, hi.x, hi.y);
+        }
+
+        // Lệch giữa tâm nội dung và tâm khung (toạ độ cục bộ của khung; test đổi ra px Canvas).
+        public Vector2 ContentOffset => MeasureContent().center - root.rect.center;
 
         void Update()
         {
             if (tick == null) return;
+            if (hudLabels != null && Mathf.Abs(root.localScale.x - hudScale) > 0.01f) ApplyHudScale(root.localScale.x);
             Loop = freeze >= 0f ? freeze : Mathf.Repeat(Time.unscaledTime - t0, Period) / Period;
             stageGroup.alpha = Mathf.Min(K(Loop, 0f, 0.05f), 1f - K(Loop, 0.94f, 1f));   // mờ vào/ra ở mép vòng để lặp không giật
             tick(Loop);
@@ -231,6 +274,66 @@ namespace CarMatch.Game
                 TutorialArt.Put(bar, new Vector2(-92f, -8f + 46f * lift));
                 barGroup.alpha = 1f - 0.75f * lift;
             };
+        }
+
+        // 5 nút của thanh HUD (đúng thứ tự trên thanh): nút xanh nhỏ + chú thích, lần lượt từng dòng nảy lên + sáng nền.
+        const float HudRowH = 27f, HudPitch = 32f, HudBtnW = 44f, HudGap = 12f, HudFont = 23f;
+        void BuildHud()
+        {
+            var icons = new[] { UiArt.Home, UiArt.ArrowLeft, UiArt.ArrowRight, UiArt.Replay, UiArt.Gear };
+            var help = UiText.HudHelp;
+            int n = icons.Length;
+            hudLabels = new Text[n]; hudWidths = new float[n];
+            float maxPw = 0f;
+            for (int i = 0; i < n; i++)
+            {
+                hudLabels[i] = UiArt.NewText("Label", stage, font, help[i], Mathf.RoundToInt(HudFont), UiTheme.Ink, FontStyle.Bold, TextAnchor.MiddleLeft);
+                hudWidths[i] = hudLabels[i].preferredWidth; maxPw = Mathf.Max(maxPw, hudWidths[i]);   // đo ở cỡ gốc rồi chuyển vào dòng của nó
+            }
+            float groupW = HudBtnW + HudGap + maxPw, left = -groupW * 0.5f;
+            var btns = new RectTransform[n]; var hls = new Image[n];
+            for (int i = 0; i < n; i++)
+            {
+                var row = UiArt.NewRect("Row" + i, stage);
+                row.anchorMin = row.anchorMax = new Vector2(0.5f, 0.5f); row.sizeDelta = new Vector2(groupW, HudRowH);
+                TutorialArt.Put(row, new Vector2(0f, (n - 1) * 0.5f * HudPitch - i * HudPitch));
+                hls[i] = TutorialArt.Pic(row, "Light", UiArt.Round, new Color(1f, 1f, 1f, 0f), new Vector2(groupW + 14f, HudRowH + 3f), true, UiTheme.Ppum(10f));
+                var btn = UiArt.NewRect("Btn", row);
+                btn.anchorMin = btn.anchorMax = new Vector2(0.5f, 0.5f); btn.sizeDelta = new Vector2(HudBtnW, HudRowH);
+                TutorialArt.Put(btn, new Vector2(left + HudBtnW * 0.5f, 0f));
+                btns[i] = btn;
+                TutorialArt.Put(TutorialArt.Pic(btn, "Lip", UiArt.Round, UiTheme.BlueLip, new Vector2(HudBtnW, HudRowH), true, UiTheme.Ppum(9f)).rectTransform, new Vector2(0f, -1.5f));
+                TutorialArt.Put(TutorialArt.Pic(btn, "Face", UiArt.Round, UiTheme.Blue, new Vector2(HudBtnW, HudRowH - 3f), true, UiTheme.Ppum(9f)).rectTransform, new Vector2(0f, 1.5f));
+                TutorialArt.Put(TutorialArt.Pic(btn, "Icon", icons[i], Color.white, Vector2.one * 23f).rectTransform, new Vector2(0f, 1.5f));
+                var lab = hudLabels[i];
+                lab.rectTransform.SetParent(row, false);
+                lab.rectTransform.anchorMin = lab.rectTransform.anchorMax = new Vector2(0.5f, 0.5f); lab.rectTransform.pivot = new Vector2(0f, 0.5f);
+                lab.rectTransform.anchoredPosition = new Vector2(left + HudBtnW + HudGap, 0f);
+            }
+            ApplyHudScale(Mathf.Max(0.1f, root.localScale.x));
+            tick = u =>
+            {
+                for (int i = 0; i < n; i++)
+                {
+                    float ph = u * n - i, bump = ph >= 0f && ph < 1f ? Mathf.Sin(ph * Mathf.PI) : 0f;
+                    TutorialArt.Put(btns[i], btns[i].anchoredPosition, 1f + 0.16f * bump);
+                    TutorialArt.SetAlpha(hls[i], 0.42f * bump);
+                    hudLabels[i].color = Color.Lerp(UiTheme.Ink, UiTheme.BlueLip, bump);
+                }
+            };
+        }
+
+        // Chữ của trang hud rasterize ở cỡ thật: khung picto bị phóng s lần nên chữ dùng cỡ chữ x s, rect x s và localScale 1/s (tổng = 1, sắc nét, không mờ).
+        void ApplyHudScale(float s)
+        {
+            hudScale = s;
+            for (int i = 0; i < hudLabels.Length; i++)
+            {
+                var t = hudLabels[i];
+                t.fontSize = Mathf.Max(8, Mathf.RoundToInt(HudFont * s));
+                t.rectTransform.sizeDelta = new Vector2(hudWidths[i] * s, HudRowH * s);
+                t.rectTransform.localScale = new Vector3(1f / s, 1f / s, 1f);
+            }
         }
     }
 }

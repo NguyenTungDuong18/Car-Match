@@ -214,6 +214,7 @@ namespace CarMatch.Game
                 toast.gameObject.SetActive(true);
                 toast.SetAsLastSibling();
                 toastT = 0f; ToastsShownTotal++;
+                AudioManager.Play(Sfx.Toast);
             }
             toastT += dt;
             float slide = cfg.toastSlideTime, total = cfg.toastDuration;

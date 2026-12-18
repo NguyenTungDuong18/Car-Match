@@ -151,37 +151,42 @@ namespace CarMatch.EditorTools
             var meterRt = NewRect("BankMeter", canvas);
             Stretch(meterRt, 0, 0, 0, 0);
             var meter = meterRt.gameObject.AddComponent<BankMeter>();
+            // Bảng tiêu chí sao (góc trên phải, dưới lớp HUD/hộp hướng dẫn trong thứ tự vẽ): hình + chữ tạo lúc chạy trong StarPanel.Init
+            var starsRt = NewRect("StarPanel", canvas);
+            var starPanel = starsRt.gameObject.AddComponent<StarPanel>();
 
             // HUD: thanh bo góc bán trong suốt ở giữa mép trên (rộng 1056, giống nhau cả dọc lẫn ngang):
-            // [Sảnh] [Trước] [Sau] [huy hiệu số màn] tên màn ........ [Chơi lại]
+            // [Sảnh] [Trước] [Sau] [huy hiệu số màn] tên màn ........ [Cài đặt] [Chơi lại]
             var hud = NewRect("HUD", canvas);
             Place(hud, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0.5f, 1), Vector2.zero, new Vector2(0, 140));
             var bar = NewRect("Bar", hud);
             Place(bar, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -6), new Vector2(1056, 124));
             AddImage(bar, UiTheme.Bar, true, true, UiTheme.Ppum(UiTheme.RadCard));
-            var hudSize = new Vector2(100, 100);
+            var hudSize = new Vector2(92, 92);
             // HUD chỉ dùng xanh dương (nút) + vàng (huy hiệu số màn): nút Chơi lại cũng xanh dương, cam dành cho cảnh báo
             var lobbyBtn = MakeIconButton(bar, "LobbyButton", UiTheme.Blue, hudSize);
-            PutLeft(lobbyBtn.GetComponent<RectTransform>(), 14, hudSize);
+            PutLeft(lobbyBtn.GetComponent<RectTransform>(), 12, hudSize);
             var prev = MakeIconButton(bar, "PrevButton", UiTheme.Blue, hudSize);
-            PutLeft(prev.GetComponent<RectTransform>(), 124, hudSize);
+            PutLeft(prev.GetComponent<RectTransform>(), 112, hudSize);
             var next = MakeIconButton(bar, "NextButton", UiTheme.Blue, hudSize);
-            PutLeft(next.GetComponent<RectTransform>(), 234, hudSize);
+            PutLeft(next.GetComponent<RectTransform>(), 212, hudSize);
             prev.gameObject.GetComponent<UiFx>().dimWhenDisabled = true; next.gameObject.GetComponent<UiFx>().dimWhenDisabled = true;
             var retry = MakeIconButton(bar, "RetryButton", UiTheme.Blue, hudSize);
             var retryRt = retry.GetComponent<RectTransform>();
-            Place(retryRt, new Vector2(1, 0.5f), new Vector2(1, 0.5f), new Vector2(1, 0.5f), new Vector2(-14, 0), hudSize);
+            Place(retryRt, new Vector2(1, 0.5f), new Vector2(1, 0.5f), new Vector2(1, 0.5f), new Vector2(-12, 0), hudSize);
+            var settingsBtn = MakeIconButton(bar, "SettingsButton", UiTheme.Blue, hudSize);   // bên trái nút Chơi lại; ảnh bánh răng gán trong GameUI.Init
+            Place(settingsBtn.GetComponent<RectTransform>(), new Vector2(1, 0.5f), new Vector2(1, 0.5f), new Vector2(1, 0.5f), new Vector2(-112, 0), hudSize);
             var badge = Plate(bar, "Badge", UiTheme.Gold, UiTheme.GoldLip, new Vector2(96, 96), UiTheme.LipIcon, UiTheme.Ppum(UiTheme.RadCell), true, false, out _);
-            Place(badge, new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(356, 0), new Vector2(96, 96));
+            Place(badge, new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(316, 0), new Vector2(96, 96));
             badge.gameObject.AddComponent<UiFx>();                                       // Bump() khi đổi số màn
             var badgeText = MakeText((RectTransform)badge.Find("Face"), "Text", "1", 62, white, TextAnchor.MiddleCenter);
             badgeText.resizeTextForBestFit = false; badgeText.fontSize = 62; badgeText.fontStyle = FontStyle.Bold;
             Stroke(badgeText, UiTheme.GoldLip, 3f);
             var title = MakeText(bar, "Title", "", 50, white, TextAnchor.MiddleLeft);   // chữ trắng trên thanh tối: không viền
             title.fontStyle = FontStyle.Bold;
-            Stretch(title.rectTransform, 466, 0, -128, 0);
+            Stretch(title.rectTransform, 424, 0, -216, 0);
 
-            // Hộp hướng dẫn (chỉ bước THAO TÁC, gọn để không che bàn): thẻ sáng bo góc 920x150; bên trái khung hình minh hoạ động (TutorialPicto, thu 0.78),
+            // Hộp hướng dẫn (chỉ bước THAO TÁC, gọn để không che bàn): thẻ sáng bo góc 920x150 (màn dọc GameUI.LayoutTutorialBox to thêm 10%); bên trái khung hình minh hoạ động (TutorialPicto, thu 0.78),
             // bên phải chữ 56px, dưới chữ là hàng chấm tiến độ. Không có hình thì GameUI.SetTutorial ẩn khung và mở rộng chữ ra hết hộp.
             // Hộp nằm dưới HUD (HUD cao ~130, hộp bắt đầu ở 158 và kết thúc ở 308; GameConfig.tutorialReserve chừa chỗ cho camera). Bước thông tin dùng BẢNG LỚN (BuildTutorialPanelUi).
             // Thẻ kem viền rõ (bo 36, viền 4, lip 8) + bóng cứng lệch xuống; GameUI.TutorialBoxBottomFromTop đọc đáy THẬT của hộp này (huy hiệu rào dựa vào đó).
@@ -195,8 +200,8 @@ namespace CarMatch.EditorTools
             var tutGroup = tutContent.gameObject.AddComponent<CanvasGroup>();
             tutGroup.interactable = false; tutGroup.blocksRaycasts = false;
             var pictoPanel = Cell(tutContent, "PictoPanel");
-            Place(pictoPanel, new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(20, 0), new Vector2(320, 164));
-            pictoPanel.localScale = Vector3.one * 0.78f;
+            Place(pictoPanel, new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(10, 0), new Vector2(320, 164));
+            pictoPanel.localScale = Vector3.one * 0.744f;   // khung có lề trên = dưới = trái = 10 (mặt thẻ cao 142); GameUI.LayoutTutorialBox đặt lại theo hệ số màn dọc/ngang lúc chạy
             var picto = pictoPanel.gameObject.AddComponent<TutorialPicto>();
             var tutText = MakeText(tutContent, "Text", "", 56, UiTheme.Ink, TextAnchor.MiddleCenter);
             tutText.fontStyle = FontStyle.Bold; tutText.resizeTextForBestFit = false; tutText.fontSize = 56;   // chữ hướng dẫn cố định 56px
@@ -244,7 +249,7 @@ namespace CarMatch.EditorTools
             SetRef(ui, "prevButton", prev); SetRef(ui, "nextButton", next); SetRef(ui, "retryButton", retry);
             SetRef(ui, "tutorialBox", tut.gameObject); SetRef(ui, "tutorialText", tutText);
             SetRef(ui, "tutorialContent", tutGroup); SetRef(ui, "tutorialPictoPanel", pictoPanel); SetRef(ui, "tutorialDots", tutDots);
-            SetRef(ui, "picto", picto); SetRef(ui, "hints", hints); SetRef(ui, "bankMeter", meter);
+            SetRef(ui, "picto", picto); SetRef(ui, "hints", hints); SetRef(ui, "bankMeter", meter); SetRef(ui, "starPanel", starPanel);
             SetRef(ui, "winStarsRow", starsRow); SetRef(ui, "loseMessage", loseMsg); SetRef(ui, "loseHint", loseHint);
             SetRef(ui, "guide", guide);
             SetRef(ui, "winPanel", win.gameObject); SetRef(ui, "winTitle", winTitle);
@@ -252,7 +257,7 @@ namespace CarMatch.EditorTools
             SetRef(ui, "winNextButton", winNext); SetRef(ui, "winRetryButton", winRetry);
             SetRef(ui, "losePanel", lose.gameObject); SetRef(ui, "loseTitle", loseTitle);
             SetRef(ui, "loseRetryLabel", loseRetryLabel); SetRef(ui, "loseRetryButton", loseRetry);
-            SetRef(ui, "lobbyButton", lobbyBtn);
+            SetRef(ui, "lobbyButton", lobbyBtn); SetRef(ui, "settingsButton", settingsBtn);
             SetRef(ui, "winLobbyButton", winLobby); SetRef(ui, "winLobbyLabel", winLobbyLabel);
             SetRef(ui, "loseLobbyButton", loseLobby); SetRef(ui, "loseLobbyLabel", loseLobbyLabel);
 
@@ -264,6 +269,7 @@ namespace CarMatch.EditorTools
             Stretch(rewardRt, 0, 0, 0, 0);
             SetRef(ui, "reward", rewardRt.gameObject.AddComponent<RewardFx>());
 
+            BuildSettingsUi(canvas, ui);   // trên cùng mọi bảng khác (mở được từ HUD lẫn sảnh)
             BuildTutorialPanelUi(canvas, ui);   // trên cùng, kể cả trên chữ khen/toast: chữ khen và toast hiện DƯỚI bảng (bị lớp tối phủ), không đè lên chữ của bảng
         }
 
@@ -380,12 +386,85 @@ namespace CarMatch.EditorTools
             var glowFx = glow.gameObject.AddComponent<UiFx>(); glowFx.pulseAlpha = true; glowFx.pulseSpeed = 5f;
             Spacer(col, 1.2f);
             tpl.gameObject.SetActive(false);
+            var lobbySettings = MakeIconButton(lobby, "SettingsButton", UiTheme.Blue, new Vector2(100, 100));   // góc trên phải, ngoài cột nội dung
+            Put(lobbySettings.GetComponent<RectTransform>(), new Vector2(1, 1), new Vector2(-24, -24), new Vector2(100, 100));
+            ((RectTransform)lobbySettings.transform).pivot = new Vector2(1, 1);
 
             SetRef(ui, "lobbyPanel", lobby.gameObject); SetRef(ui, "lobbyTitle", title); SetRef(ui, "lobbyBest", best);
             SetRef(ui, "lobbyCar", car.GetComponent<Image>());
             SetRef(ui, "playButton", play); SetRef(ui, "playLabel", playLabel);
             SetRef(ui, "achievementsButton", ach); SetRef(ui, "achievementsLabel", achLabel);
-            SetRef(ui, "levelButtonTemplate", tpl);
+            SetRef(ui, "levelButtonTemplate", tpl); SetRef(ui, "lobbySettingsButton", lobbySettings);
+        }
+
+        // Bảng Cài đặt: lớp phủ tối + tấm gỗ (sprite UiArt.WoodBoard gán trong SettingsPanel.Init) + ruy băng teal + 2 dòng [biểu tượng, nhãn, thanh trượt, nút tắt tiếng] + nút Đóng.
+        // Thanh trượt: rãnh gỗ sẫm, phần đã kéo xanh lá, núm tròn vàng có lip. Mọi vị trí tính từ tâm tấm gỗ 800x740.
+        static void BuildSettingsUi(Transform canvas, GameUI ui)
+        {
+            var panel = Overlay(canvas, "SettingsPanel");
+            var sp = panel.gameObject.AddComponent<SettingsPanel>();
+            var board = NewRect("Board", panel);
+            Put(board, Mid, Vector2.zero, new Vector2(800, 740));
+            var boardImg = board.gameObject.AddComponent<Image>(); boardImg.raycastTarget = true;
+            var bsh = board.gameObject.AddComponent<Shadow>(); bsh.effectColor = UiTheme.ShadowColor; bsh.effectDistance = new Vector2(0, -UiTheme.ShadowDrop);
+            board.gameObject.AddComponent<UiFx>().popIn = true;
+            var title = Ribbon(board, UiText.SettingsTitle, UiTheme.Teal, 480);
+            var wood = new Color(0.17f, 0.09f, 0.04f);
+            var cream = UiTheme.Cream;
+
+            Image RowIcon(string name, float y)
+            {
+                var rt = NewRect(name, board); Put(rt, Mid, new Vector2(-300, y), new Vector2(84, 84));
+                var img = rt.gameObject.AddComponent<Image>(); img.raycastTarget = false; img.color = cream; img.preserveAspect = true;
+                var sh = rt.gameObject.AddComponent<Shadow>(); sh.effectColor = new Color(0, 0, 0, 0.45f); sh.effectDistance = new Vector2(0, -4);
+                return img;
+            }
+            Text RowLabel(string txt, float y)
+            {
+                var t = MakeText(board, "Label", txt, 46, cream, TextAnchor.MiddleLeft);
+                t.fontStyle = FontStyle.Bold; t.resizeTextForBestFit = false; t.fontSize = 46;
+                Place(t.rectTransform, Mid, Mid, new Vector2(0, 0.5f), new Vector2(-240, y + 52), new Vector2(380, 60));
+                Stroke(t, wood, 3f);
+                return t;
+            }
+            Slider RowSlider(float y)
+            {
+                var root = NewRect("Slider", board); Put(root, Mid, new Vector2(-15, y - 22), new Vector2(480, 76));
+                var track = NewRect("Track", root); Place(track, new Vector2(0, 0.5f), new Vector2(1, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(0, 34));
+                AddImage(track, wood, true, true, UiTheme.Ppum(17));
+                var fillArea = NewRect("FillArea", root); Place(fillArea, new Vector2(0, 0.5f), new Vector2(1, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-38, 0), new Vector2(-76, 22));   // trái = mép rãnh, phải = tâm núm khi đầy
+                var fill = NewRect("Fill", fillArea); fill.anchorMin = new Vector2(0, 0); fill.anchorMax = new Vector2(0.5f, 1); fill.pivot = new Vector2(0.5f, 0.5f);
+                fill.offsetMin = new Vector2(0, 0); fill.offsetMax = new Vector2(38, 0);   // đầu phải dài thêm 38px: kết thúc đúng tâm núm (núm rộng 76)
+                AddImage(fill, UiTheme.Green, true, false, UiTheme.Ppum(11));
+                var handleArea = NewRect("HandleArea", root); Stretch(handleArea, 38, 0, -38, 0);
+                var handle = NewRect("DecoCircleHandle", handleArea); handle.sizeDelta = new Vector2(76, 0);   // tên DecoCircle*: GameUI.Init gán sprite tròn
+                var hImg = handle.gameObject.AddComponent<Image>(); hImg.color = UiTheme.GoldLip;
+                var hFace = NewRect("DecoCircleFace", handle); hFace.anchorMin = hFace.anchorMax = Mid; hFace.pivot = Mid; hFace.sizeDelta = new Vector2(70, 70); hFace.anchoredPosition = new Vector2(0, 4);
+                var fImg = hFace.gameObject.AddComponent<Image>(); fImg.color = UiTheme.Gold; fImg.raycastTarget = false;
+                var sl = root.gameObject.AddComponent<Slider>();
+                sl.fillRect = fill; sl.handleRect = handle; sl.targetGraphic = hImg; sl.direction = Slider.Direction.LeftToRight;
+                sl.minValue = 0f; sl.maxValue = 1f; sl.wholeNumbers = false; sl.value = 0.5f; sl.transition = Selectable.Transition.None;
+                return sl;
+            }
+            Button RowMute(string name, float y, out Image icon)
+            {
+                var b = MakeIconButton(board, name, UiTheme.Blue, new Vector2(96, 96));
+                Put(b.GetComponent<RectTransform>(), Mid, new Vector2(300, y - 10), new Vector2(96, 96));
+                icon = b.transform.Find("Face/Icon").GetComponent<Image>();
+                return b;
+            }
+
+            const float y1 = 140f, y2 = -60f;
+            var musicIcon = RowIcon("MusicIcon", y1 - 10); var musicLabel = RowLabel(UiText.SettingsMusic, y1); var musicSlider = RowSlider(y1); var musicMute = RowMute("MusicMute", y1, out var musicMuteIcon);
+            var sfxIcon = RowIcon("SfxIcon", y2 - 10); var sfxLabel = RowLabel(UiText.SettingsSfx, y2); var sfxSlider = RowSlider(y2); var sfxMute = RowMute("SfxMute", y2, out var sfxMuteIcon);
+            var close = MakeButton(board, "CloseButton", UiText.SettingsClose, 56, UiTheme.Green, out var closeLabel, new Vector2(380, 110));
+            Put(close.GetComponent<RectTransform>(), Mid, new Vector2(0, -262), new Vector2(380, 110));
+
+            SetRef(sp, "board", boardImg); SetRef(sp, "title", title);
+            SetRef(sp, "musicIcon", musicIcon); SetRef(sp, "sfxIcon", sfxIcon); SetRef(sp, "musicMuteIcon", musicMuteIcon); SetRef(sp, "sfxMuteIcon", sfxMuteIcon);
+            SetRef(sp, "musicSlider", musicSlider); SetRef(sp, "sfxSlider", sfxSlider); SetRef(sp, "musicMute", musicMute); SetRef(sp, "sfxMute", sfxMute);
+            SetRef(sp, "closeButton", close); SetRef(sp, "musicLabel", musicLabel); SetRef(sp, "sfxLabel", sfxLabel); SetRef(sp, "closeLabel", closeLabel);
+            SetRef(ui, "settings", sp);
         }
 
         // Bảng thành tựu: lớp phủ tối + thẻ kem, ruy băng tím, nhãn "3/8", danh sách cuộn (hàng nhân bản từ hàng mẫu ẩn), nút Đóng.

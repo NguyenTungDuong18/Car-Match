@@ -90,15 +90,18 @@ namespace CarMatch.Tests
         }
 
         [Test]
-        public void StarFormula_Boundaries()
+        public void StarFormula_EachStarOneCriterion()
         {
-            // mặc định: 3 sao nếu bãi đông nhất <= 4 VÀ chạm bị chặn <= 2; 2 sao nếu bãi <= 5; còn lại 1
+            // sao 1 = thắng; sao 2 = bãi đông nhất <= 5; sao 3 = chạm bị chặn <= 2; số sao = 1 + số tiêu chí đạt
             RunStats S(int maxBank, int blocked) => new RunStats { MaxBank = maxBank, BlockedTaps = blocked };
-            Assert.AreEqual(3, S(4, 2).Stars(4, 2, 5));
-            Assert.AreEqual(2, S(4, 3).Stars(4, 2, 5));   // chạm bị chặn nhiều -> tụt xuống 2 sao
-            Assert.AreEqual(2, S(5, 0).Stars(4, 2, 5));
-            Assert.AreEqual(1, S(6, 0).Stars(4, 2, 5));
-            Assert.AreEqual(3, S(1, 0).Stars(4, 2, 5));
+            Assert.AreEqual(3, S(5, 2).Stars(5, 2));
+            Assert.AreEqual(2, S(6, 0).Stars(5, 2));   // trượt bãi, không va chạm: vẫn được sao 3 (tiêu chí 3 độc lập) nên là 2 sao
+            Assert.AreEqual(2, S(5, 3).Stars(5, 2));   // đạt bãi, va chạm nhiều: 2 sao
+            Assert.AreEqual(1, S(6, 3).Stars(5, 2));
+            Assert.AreEqual(3, S(1, 0).Stars(5, 2));
+            Assert.IsTrue(S(5, 0).BankOk(5)); Assert.IsFalse(S(6, 0).BankOk(5));
+            Assert.IsTrue(S(0, 2).BlockedOk(2)); Assert.IsFalse(S(0, 3).BlockedOk(2));
+            Assert.AreEqual(3, S(2, 0).Stars(2, 0)); Assert.AreEqual(2, S(2, 1).Stars(2, 0));   // ngưỡng 0: không được va chạm lần nào
         }
 
         [Test]
@@ -162,7 +165,7 @@ namespace CarMatch.Tests
             Assert.AreEqual("blocked", steps[i].advanceOn); Assert.IsFalse(g.CanExit(steps[i].highlightCar)); Assert.AreEqual(TapOutcome.Blocked, Tap(steps[i++].highlightCar).Outcome);
             Assert.AreEqual("exit", steps[i].advanceOn); Assert.IsTrue(g.CanExit(steps[i].highlightCar)); Assert.AreEqual(TapOutcome.Exited, Tap(steps[i++].highlightCar).Outcome);
             Assert.AreEqual("match", steps[i].advanceOn); Assert.IsTrue(g.CanExit(steps[i].highlightCar)); Assert.Greater(Tap(steps[i++].highlightCar).Matched.Count, 0);
-            Assert.IsTrue(steps[i].panel && steps[i + 1].panel, "Sau 4 bước thao tác là bảng 2 trang");
+            Assert.IsTrue(steps[i].panel && steps[i + 1].panel && steps[i + 2].panel, "Sau 4 bước thao tác là bảng 3 trang");
             Assert.IsTrue(steps.Take(4).All(s => s.lockToHighlight && !s.panel));
             Assert.IsTrue(steps.Take(4).All(s => !string.IsNullOrEmpty(s.praise)));
             // phần còn lại: tự chơi, mọi xe còn lại đều ra được -> thắng
@@ -171,7 +174,7 @@ namespace CarMatch.Tests
         }
 
         [Test]
-        public void Level03_TutorialPointsAtRealBarrier_AndFirstCarIsBlockedByIt()
+        public void Level03_TutorialSteps_BlockedCar_ThenThreeGreenCarsOpenBarrier_AndLevelStaysSolvable()
         {
             var level = Load("level_03");
             Assert.IsTrue(level.isTutorial);
@@ -180,12 +183,31 @@ namespace CarMatch.Tests
             var r = g.TryTap(level.tutorialSteps[0].highlightCar);
             Assert.IsTrue(r.BlockedByBarrier, "Bước 1 của màn 3 phải là xe bị rào chặn");
             Assert.IsTrue(level.tutorialSteps[1].panel, "Sau bước rào chặn là trang bảng");
-            Assert.IsTrue(level.tutorialSteps[3].panel, "Cuối cùng là trang bảng");
-            var s = level.tutorialSteps[2];
-            Assert.IsFalse(s.panel);
-            Assert.AreEqual("barrier", s.PointTarget);
-            Assert.IsTrue(level.obstacles.Any(o => o.x == s.barrierX && o.y == s.barrierY));
-            Assert.AreEqual("barrier", s.advanceOn);
+            Assert.IsTrue(level.tutorialSteps[5].panel, "Cuối cùng là trang bảng");
+            // 3 bước chỉ xe: tay chỉ XE (không chỉ rào), khoá vào xe đó, cùng màu, mỗi xe ra được ngay lúc chạm; xe thứ 3 mở rào
+            var carSteps = level.tutorialSteps.Skip(2).Take(3).ToArray();
+            Assert.IsTrue(carSteps.All(c => !c.panel && c.PointTarget == "car" && c.lockToHighlight));
+            Assert.AreEqual(new[] { "exit", "exit", "barrier" }, carSteps.Select(c => c.advanceOn).ToArray());
+            var color = level.cars[carSteps[0].highlightCar].color;
+            Assert.IsTrue(carSteps.All(c => level.cars[c.highlightCar].color == color), "3 xe phải cùng màu");
+            Assert.AreEqual(3, level.cars.Count(c => c.color == color), "Đúng bộ 3 của màu đó");
+            var rn = new TutorialRunner(level.tutorialSteps);
+            var gs = new GameState(level);
+            var tap0 = gs.TryTap(level.tutorialSteps[0].highlightCar);
+            Assert.IsTrue(rn.OnTap(tap0)); rn.ClosePanel();
+            for (int i = 0; i < 3; i++)
+            {
+                var step = rn.Current;
+                Assert.IsTrue(gs.CanExit(step.highlightCar), "Xe " + step.highlightCar + " phải ra được ngay lúc chạm");
+                Assert.AreEqual(1, gs.Barriers.Count, "Rào còn đóng tới lượt chạm cuối");
+                var res = gs.TryTap(step.highlightCar);
+                Assert.AreEqual(TapOutcome.Exited, res.Outcome);
+                Assert.IsTrue(rn.OnTap(res), "Bước chỉ xe " + (i + 1) + " phải tiến sau khi chạm đúng");
+                Assert.AreEqual(i == 2 ? 1 : 0, res.OpenedBarriers.Count, "Chỉ lần chạm thứ 3 mở rào");
+            }
+            Assert.AreEqual(0, gs.Barriers.Count);
+            Assert.IsTrue(rn.IsPanel, "Rào mở xong thì sang bảng cuối");
+            Assert.IsNotNull(LevelSolver.Solve(gs), "Sau 3 lần chạm hướng dẫn màn vẫn phải giải được");
         }
 
         // ----- hình minh hoạ (hint) trong kịch bản -----
@@ -201,15 +223,15 @@ namespace CarMatch.Tests
         [Test]
         public void Level01_And03_Scripts_HaveExpectedHints_AndShortText()
         {
-            string[] l1 = { "path", "blocked", "path", "match3", "bankFull", "" };   // 4 thao tác + 2 trang bảng
+            string[] l1 = { "path", "blocked", "path", "match3", "bankFull", "hud", "" };   // 4 thao tác + 3 trang bảng
             var s1 = Load("level_01").tutorialSteps;
             Assert.AreEqual(l1.Length, s1.Length);
             for (int i = 0; i < l1.Length; i++) Assert.AreEqual(l1[i], s1[i].hint ?? "", "Màn 1 bước " + (i + 1));
-            string[] l3 = { "blocked", "barrier", "barrier", "" };
+            string[] l3 = { "blocked", "barrier", "barrier", "barrier", "barrier", "" };
             var s3 = Load("level_03").tutorialSteps;
             Assert.AreEqual(l3.Length, s3.Length);
             for (int i = 0; i < l3.Length; i++) Assert.AreEqual(l3[i], s3[i].hint ?? "", "Màn 3 bước " + (i + 1));
-            foreach (var st in s1.Concat(s3))
+            foreach (var st in s1.Concat(s3).Where(x => !x.panel))   // chữ trang bảng lớn dài tuỳ ý
                 Assert.LessOrEqual(st.text.Split(' ').Length, 6, "Chữ hướng dẫn tối đa 6 từ: " + st.text);
         }
 
@@ -285,11 +307,11 @@ namespace CarMatch.Tests
             Assert.AreEqual(4, r1.ActionCount);
             for (int i = 0; i < 4; i++) r1.OnTap(i == 1 ? new TapResult { Outcome = TapOutcome.Blocked } : i == 3 ? new TapResult { Outcome = TapOutcome.Exited, Matched = new System.Collections.Generic.List<Car> { null } } : Exit());
             Assert.IsTrue(r1.IsPanel);
-            Assert.AreEqual(2, r1.PanelPageCount);
+            Assert.AreEqual(3, r1.PanelPageCount);
             r1.ClosePanel();
             Assert.IsTrue(r1.IsFinished);
             var r3 = new TutorialRunner(Load("level_03").tutorialSteps);
-            Assert.AreEqual(2, r3.ActionCount);
+            Assert.AreEqual(4, r3.ActionCount);
             r3.OnTap(new TapResult { Outcome = TapOutcome.Blocked });
             Assert.IsTrue(r3.IsPanel); Assert.AreEqual(1, r3.PanelPageCount);
             r3.ClosePanel();

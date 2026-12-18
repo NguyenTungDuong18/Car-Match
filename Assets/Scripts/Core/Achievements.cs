@@ -26,14 +26,11 @@ namespace CarMatch.Core
             lastMatchTap = Taps;
         }
 
-        // Công thức sao: 3 sao nếu bãi đông nhất <= star3Bank VÀ chạm xe bị chặn <= star3Blocked lần;
-        // 2 sao nếu bãi đông nhất <= star2Bank; còn lại 1 sao (thắng là có ít nhất 1 sao).
-        public int Stars(int star3Bank, int star3Blocked, int star2Bank)
-        {
-            if (MaxBank <= star3Bank && BlockedTaps <= star3Blocked) return 3;
-            if (MaxBank <= star2Bank) return 2;
-            return 1;
-        }
+        // Mỗi sao một tiêu chí: sao 1 = thắng màn; sao 2 = bãi đông nhất <= maxBank; sao 3 = chạm xe bị chặn <= maxBlocked lần.
+        // Số sao = 1 + số tiêu chí đạt (đạt tiêu chí 3 mà trượt tiêu chí 2 vẫn được 2 sao). Bảng tiêu chí ở HUD dùng chính BankOk/BlockedOk.
+        public bool BankOk(int maxBank) => MaxBank <= maxBank;
+        public bool BlockedOk(int maxBlocked) => BlockedTaps <= maxBlocked;
+        public int Stars(int maxBank, int maxBlocked) => 1 + (BankOk(maxBank) ? 1 : 0) + (BlockedOk(maxBlocked) ? 1 : 0);
     }
 
     // 8 thành tựu, lưu bằng PlayerPrefs (key "carmatch.ach" = các id cách nhau dấu phẩy). Tên/mô tả tiếng Việt ở UiText.

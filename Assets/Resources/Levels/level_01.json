@@ -11,6 +11,7 @@
     { "text": "Dọn đường nào!", "hint": "path", "highlightCar": 1, "pointAt": "car", "lockToHighlight": true, "barrierX": 0, "barrierY": 0, "advanceOn": "exit", "praise": "Tốt lắm!" },
     { "text": "Gom 3 xe cùng màu", "hint": "match3", "highlightCar": 2, "pointAt": "car", "lockToHighlight": true, "barrierX": 0, "barrierY": 0, "advanceOn": "match", "praise": "Tuyệt vời!" },
     { "panel": true, "text": "Đầy 7 ô là thua", "hint": "bankFull", "highlightCar": -1, "pointAt": "none", "lockToHighlight": false, "barrierX": 0, "barrierY": 0, "advanceOn": "none", "praise": "" },
+    { "panel": true, "text": "Các nút trên thanh", "hint": "hud", "highlightCar": -1, "pointAt": "none", "lockToHighlight": false, "barrierX": 0, "barrierY": 0, "advanceOn": "none", "praise": "" },
     { "panel": true, "text": "Dọn hết xe để thắng!", "hint": "", "highlightCar": -1, "pointAt": "none", "lockToHighlight": false, "barrierX": 0, "barrierY": 0, "advanceOn": "none", "praise": "" }
   ],
   "cars": [

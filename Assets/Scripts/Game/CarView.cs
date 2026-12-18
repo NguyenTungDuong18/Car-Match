@@ -76,7 +76,10 @@ namespace CarMatch.Game
             box = gameObject.AddComponent<BoxCollider>();
             box.center = new Vector3(0, y0 + 0.4f, 0);
             box.size = new Vector3(cs * 0.98f, 0.8f, car.Length * cs * 0.98f);
+            Renderers = GetComponentsInChildren<Renderer>();   // lưu 1 lần: GameController.CarScreenRect hỏi mỗi frame khi hướng dẫn
         }
+
+        public Renderer[] Renderers { get; private set; }
 
         static GameObject carModel, busModel;
 
@@ -381,6 +384,7 @@ namespace CarMatch.Game
         void Arrive()
         {
             HasArrived = true;
+            AudioManager.Play(Sfx.Park);
             CurrentMode = Mode.Parked;
             vel = Vector3.zero; parkT = 0f; pitch = cfg.parkPitch;
             dist = (BankTarget - basePos).magnitude;

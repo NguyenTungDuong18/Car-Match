@@ -63,6 +63,27 @@ namespace CarMatch.Tests
         }
 
         [Test]
+        public void Parse_StarThresholds_MissingIsMinusOne_ZeroIsZero()
+        {
+            const string cars = "\"cars\":[{\"x\":0,\"y\":0,\"dir\":\"Up\",\"color\":\"Red\"}]";
+            var none = LevelLoader.Parse("{\"width\":3,\"height\":3," + cars + "}");
+            Assert.AreEqual(-1, none.starMaxBank, "Thiếu key = -1 = dùng GameConfig");
+            Assert.AreEqual(-1, none.starMaxBlocked);
+            var set = LevelLoader.Parse("{\"width\":3,\"height\":3,\"starMaxBank\":4,\"starMaxBlocked\":0," + cars + "}");
+            Assert.AreEqual(4, set.starMaxBank);
+            Assert.AreEqual(0, set.starMaxBlocked, "0 là giá trị hợp lệ (không được va chạm), khác -1");
+        }
+
+        [Test]
+        public void Validate_StarThresholdBelowMinusOne_IsRejected()
+        {
+            var l = L(4, 4, Three("Red", 0)); l.starMaxBank = -2;
+            Assert.IsNotEmpty(LevelValidator.Validate(l));
+            l.starMaxBank = -1; l.starMaxBlocked = 0;
+            Assert.IsEmpty(LevelValidator.Validate(l));
+        }
+
+        [Test]
         public void Parse_BrokenJson_Throws() =>
             Assert.Throws<System.ArgumentException>(() => LevelLoader.Parse("{ not json"));
 
@@ -72,7 +93,7 @@ namespace CarMatch.Tests
             var level = LevelLoader.Parse(Resources.Load<TextAsset>("Levels/level_01").text);
             Assert.IsEmpty(LevelValidator.Validate(level));
             Assert.IsTrue(level.isTutorial);
-            Assert.AreEqual(6, level.tutorialSteps.Length);
+            Assert.AreEqual(7, level.tutorialSteps.Length);   // 4 thao tác + 3 trang bảng (bãi đầy, nút HUD, thắng)
             Assert.AreEqual(6, level.cars.Length);
             Assert.AreEqual(3, level.cars.Count(c => c.color == "Red"));
             Assert.AreEqual(3, level.cars.Count(c => c.color == "Blue"));

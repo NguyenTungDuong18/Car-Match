@@ -6,6 +6,7 @@ namespace CarMatch.Game
     public static class UiText
     {
         public const string Retry = "Chơi lại";
+        public const string SettingsTitle = "Cài đặt", SettingsMusic = "Nhạc nền", SettingsSfx = "Âm thanh", SettingsClose = "Đóng";
         public const string WinTitle = "Hoàn thành!";
         public const string WinNext = "Màn tiếp";
         public const string WinRestartFromStart = "Chơi lại từ đầu";
@@ -22,6 +23,13 @@ namespace CarMatch.Game
         public static readonly string[] Praises = { "Tuyệt!", "Đỉnh!", "Xuất sắc!" };   // xoay vòng mỗi lần ghép 3
         public const string TutorialPanelTitle = "Cách chơi";   // ruy băng của bảng thông tin lớn
         public const string TutorialPlay = "Chơi!";             // nút đóng bảng ở trang cuối
+        // ----- bảng tiêu chí sao (HUD góc trên phải): mỗi sao một tiêu chí -----
+        public const string StarGoalWin = "Thắng màn";
+        public const string StarGoalBankFormat = "Bãi chờ tối đa {0} xe";
+        public const string StarGoalBlockedFormat = "Va chạm tối đa {0} lần";   // "va chạm" = chạm vào xe bị chặn
+        public const string StarCountFormat = "{0}/{1}";
+        // ----- trang "Các nút trên thanh" (TutorialPicto kind "hud"): chú thích 5 nút HUD, đúng thứ tự trên thanh -----
+        public static readonly string[] HudHelp = { "Về sảnh chọn màn", "Màn trước", "Màn sau", "Chơi lại màn này", "Cài đặt âm thanh" };
         public const string ComboFormat = "Combo x{0}";
         public const string BarrierOpened = "Rào đã mở!";
         public const string LoseEncourage = "Đừng nản, thử lại nhé!";

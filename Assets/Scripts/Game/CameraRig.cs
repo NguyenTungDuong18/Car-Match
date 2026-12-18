@@ -11,16 +11,18 @@ namespace CarMatch.Game
         Camera cam;
         Bounds bounds;
         float topReserve, bottomReserve;
+        System.Func<float, float, float> extraTop;
         bool hasFit;
         int lastW, lastH;
 
         void Awake() { cam = GetComponent<Camera>(); }
 
         // top/bottom tính theo đơn vị Canvas (tham chiếu 1080x1920, match 0.5).
-        public void Fit(Bounds b, float top, float bottom)
+        // extraTop(canvasW, canvasH) = chỗ chừa thêm ở trên theo cỡ Canvas hiện tại (tính lại mỗi lần đổi cỡ cửa sổ), vd. bảng tiêu chí sao nằm dưới HUD/hộp hướng dẫn khi cửa sổ hẹp.
+        public void Fit(Bounds b, float top, float bottom, System.Func<float, float, float> extraTop = null)
         {
             if (cam == null) cam = GetComponent<Camera>();
-            bounds = b; topReserve = top; bottomReserve = bottom; hasFit = true;
+            bounds = b; topReserve = top; bottomReserve = bottom; this.extraTop = extraTop; hasFit = true;
             Apply();
         }
 
@@ -41,7 +43,7 @@ namespace CarMatch.Game
             // Chiều cao Canvas với CanvasScaler 1080x1920 match 0.5 = sqrt(1080*1920/aspect).
             float canvasH = Mathf.Sqrt(1080f * 1920f / aspect);
             float lo = -1f + 2f * bottomReserve / canvasH;
-            float hi = 1f - 2f * topReserve / canvasH;
+            float hi = 1f - 2f * (topReserve + (extraTop != null ? extraTop(canvasH * aspect, canvasH) : 0f)) / canvasH;
             if (hi - lo < 0.4f) hi = lo + 0.4f;
 
             var rot = Quaternion.Euler(config.cameraPitch, 0f, 0f);

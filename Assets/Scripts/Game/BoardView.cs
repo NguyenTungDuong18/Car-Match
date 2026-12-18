@@ -8,6 +8,7 @@ namespace CarMatch.Game
     public class BoardView
     {
         readonly GameConfig cfg;
+        readonly System.Collections.Generic.List<Mesh> ownedMeshes;
         public readonly int Width, Height, BankSize;
         readonly float bankZ, bankDepth, centerX;
         public Bounds Bounds { get; private set; }
@@ -63,7 +64,7 @@ namespace CarMatch.Game
             for (int s = -1; s <= 1; s += 2)
                 Prim.Cube(root, "BankLineH", new Vector3(centerX, ly + 0.003f, bankZ + s * bankDepth * 0.5f), new Vector3(bankW + lw, lh, lw), line);
 
-            SceneryView.Build(root, cfg, mats, left, right, front, back);
+            ownedMeshes = SceneryView.Build(root, cfg, mats, left, right, front, back);
             RoadLeftX = left - SceneryView.LaneInset; RoadRightX = right + SceneryView.LaneInset;
             RoadBackZ = back + SceneryView.LaneInset; RoadFrontZ = front - SceneryView.LaneInset;
             ServiceLaneZ = -(cs * 0.5f + cfg.bankOffsetFromBoard * 0.5f);
@@ -74,6 +75,13 @@ namespace CarMatch.Game
             // Đường phía trước (xe lái vào bãi chờ) phải nằm trong khung; đường hai bên KHÔNG nới vì làm bàn nhỏ đi quá nhiều.
             b.Encapsulate(new Vector3(b.center.x, 0.5f, RoadFrontZ - 0.5f));
             Bounds = b;
+        }
+
+        // Gọi khi dọn màn (sau Destroy gốc view): mesh gộp của static batching không tự mất theo GameObject.
+        public void DestroyOwnedMeshes()
+        {
+            foreach (var m in ownedMeshes) if (m != null) Object.Destroy(m);
+            ownedMeshes.Clear();
         }
 
         public Vector3 CellToWorld(Vector2Int c) => new Vector3(c.x * cfg.cellSize, 0f, c.y * cfg.cellSize);

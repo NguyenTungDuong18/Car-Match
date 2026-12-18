@@ -7,10 +7,10 @@ namespace CarMatch.Game
     // Texture tạo một lần lúc dùng lần đầu; ngoài Editor không cần asset nào.
     public static class UiArt
     {
-        static Sprite white, circle, ring, round, roundRing, star, hole, hand, lockIcon, home, replay, left, right, car, carBody, carDetail, cross, barrier;
+        static Sprite white, circle, ring, round, roundRing, star, hole, hand, lockIcon, home, replay, gear, left, right, car, carBody, carDetail, cross, barrier, trophyGold, trophyGray;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        static void ResetStatics() { white = circle = ring = round = roundRing = star = hole = hand = lockIcon = home = replay = left = right = car = carBody = carDetail = cross = barrier = null; }
+        static void ResetStatics() { white = circle = ring = round = roundRing = star = hole = hand = lockIcon = home = replay = gear = left = right = car = carBody = carDetail = cross = barrier = trophyGold = trophyGray = null; trophyTried = false; }
 
         public static Sprite White => white != null ? white : white = Make(4, 0, (x, y) => 1f);
         public static Sprite Circle => circle != null ? circle : circle = Make(128, 0, (x, y) => Aa(63.5f - Dist(x, y, 64, 64)));
@@ -33,13 +33,11 @@ namespace CarMatch.Game
 
         public static Sprite Star => star != null ? star : star = Make(128, 0, (x, y) => StarCover(x, y));
 
-        // Bàn tay chỉ: ưu tiên ảnh Resources/UI/hand.png (Material Symbols pan_tool_alt, Apache-2.0, đã có viền + bóng mềm; xem hand_LICENSE.txt),
+        // Bàn tay chỉ: ưu tiên ảnh Resources/UI/hand.png (Microsoft Fluent Emoji 3D "Backhand index pointing up", MIT, không có bóng đổ; xem hand_LICENSE.txt),
         // không có ảnh thì dùng bàn tay vẽ bằng code bên dưới (512px, khối liền + viền dày + tay áo xanh). Đầu ngón trỏ ở pivot (HandPivot).
-        static readonly Vector2 HandPivotCode = new Vector2(200f / 512f, 468f / 512f), HandPivotPng = new Vector2(0.323f, 0.915f);
+        static readonly Vector2 HandPivotCode = new Vector2(200f / 512f, 468f / 512f), HandPivotPng = new Vector2(0.39f, 0.88f);   // đầu ngón trỏ của ảnh Fluent 256px: (100, 30) tính từ góc trên-trái
         static Vector2 handPivot;
-        static bool handFromPng;
         public static Vector2 HandPivot { get { var _ = Hand; return handPivot; } }
-        public static bool HandHasShadow { get { var _ = Hand; return handFromPng; } }   // ảnh PNG đã có bóng đổ sẵn
         public static Sprite Hand
         {
             get
@@ -49,7 +47,7 @@ namespace CarMatch.Game
                 if (png != null)
                 {
                     png.wrapMode = TextureWrapMode.Clamp;
-                    handPivot = HandPivotPng; handFromPng = true;
+                    handPivot = HandPivotPng;
                     return hand = Sprite.Create(png, new Rect(0, 0, png.width, png.height), HandPivotPng, 100f);
                 }
                 handPivot = HandPivotCode;
@@ -141,6 +139,96 @@ namespace CarMatch.Game
             float head = TriangleSd(x, y, bx + tx * 30f, by + ty * 30f, bx + nx * 21f, by + ny * 21f, bx - nx * 21f, by - ny * 21f);
             return Aa(-Mathf.Min(arc, Mathf.Min(cap, head)));
         });
+
+        // Bánh răng (Cài đặt): thân tròn + 8 răng bo góc + lỗ tròn giữa.
+        public static Sprite Gear => gear != null ? gear : gear = Cover(128, 128, (x, y) =>
+        {
+            float d = Dist(x, y, 64, 64, 36f);
+            for (int i = 0; i < 8; i++)
+            {
+                float a = i * Mathf.PI / 4f, c = Mathf.Cos(a), s = Mathf.Sin(a);
+                float u = (x - 64f) * c + (y - 64f) * s, v = -(x - 64f) * s + (y - 64f) * c;   // toạ độ trong hệ của răng i
+                d = Mathf.Min(d, RoundBox(u, v, 46f, 0f, 14f, 10f, 4f));
+            }
+            return Aa(-Mathf.Max(d, 13f - Dist(x, y, 64, 64)));
+        });
+
+        // ----- âm thanh / cài đặt: nốt nhạc, loa, bảng gỗ -----
+        static Sprite note, speaker, speakerOff, wood;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetAudioArt() { note = speaker = speakerOff = wood = null; }
+
+        // Nốt nhạc đôi (Nhạc nền): 2 đầu nốt tròn + 2 cán + thanh nối.
+        public static Sprite Note => note != null ? note : note = Cover(128, 128, (x, y) => Aa(-Mathf.Min(
+            Mathf.Min(Dist(x, y, 38, 32, 17f), Dist(x, y, 92, 22, 17f)),
+            Mathf.Min(Mathf.Min(Capsule(x, y, 53, 32, 53, 100, 6f), Capsule(x, y, 107, 22, 107, 90, 6f)), Capsule(x, y, 53, 100, 107, 90, 9f)))));
+
+        // Loa (Âm thanh): thân + loa nón + 2 sóng; bản "tắt" thay sóng bằng dấu X.
+        public static Sprite Speaker => speaker != null ? speaker : speaker = Cover(128, 128, (x, y) =>
+        {
+            float ang = Mathf.Atan2(y - 64f, x - 80f) * Mathf.Rad2Deg, d = Dist(x, y, 80, 64);
+            float waves = Mathf.Abs(ang) < 44f ? Mathf.Min(Mathf.Abs(d - 28f), Mathf.Abs(d - 48f)) - 5.5f : 99f;
+            return Aa(-Mathf.Min(SpeakerBody(x, y), waves));
+        });
+
+        public static Sprite SpeakerOff => speakerOff != null ? speakerOff : speakerOff = Cover(128, 128, (x, y) =>
+            Aa(-Mathf.Min(SpeakerBody(x, y), Mathf.Min(Capsule(x, y, 92, 42, 122, 86, 7f), Capsule(x, y, 92, 86, 122, 42, 7f)))));
+
+        static float SpeakerBody(float x, float y) => Mathf.Min(RoundBox(x, y, 30, 64, 15, 18, 5),
+            Mathf.Min(TriangleSd(x, y, 42, 46, 42, 82, 74, 108), TriangleSd(x, y, 42, 46, 74, 108, 74, 20)));
+
+        // Bảng gỗ 640x592 (hiển thị 800x740): khung gỗ sẫm bo góc + 5 tấm ván ngang (sắc độ khác nhau, vân gỗ, khe giữa ván, mối nối so le) + 4 đinh tán ở góc.
+        const int WoodW = 640, WoodH = 592;
+        public static Sprite WoodBoard => wood != null ? wood : wood = Pixels(WoodW, WoodH, WoodPixel);
+
+        static Color32 WoodPixel(float x, float y)
+        {
+            const float F = 34f, PlankH = (WoodH - 2 * F) / 5f;
+            float inner = -RoundBox(x, y, WoodW / 2f, WoodH / 2f, WoodW / 2f, WoodH / 2f, 34f);   // khoảng cách vào trong từ mép (px)
+            float alpha = Mathf.Clamp01(inner + 0.5f);
+            if (alpha <= 0f) return new Color32(0, 0, 0, 0);
+            Color c;
+            if (inner < F)   // khung: vân chạy dọc theo cạnh
+            {
+                bool sideBar = x < F || x > WoodW - F;
+                float g = sideBar ? Vn(x * 0.4f, y * 0.012f) : Vn(x * 0.012f, y * 0.4f);
+                c = new Color(0.42f, 0.24f, 0.11f) * (0.82f + 0.36f * g);
+                if (inner < 3f) c = new Color(0.17f, 0.09f, 0.04f);                       // viền ngoài tối
+                else if (inner < 6f) c *= 1.18f;                                          // gờ sáng
+                else if (inner > F - 5f) c = new Color(0.20f, 0.11f, 0.05f);             // rãnh tối giữa khung và ván
+            }
+            else
+            {
+                int p = Mathf.Clamp((int)((y - F) / PlankH), 0, 4);
+                float ly = y - F - p * PlankH, tone = 0.90f + 0.20f * Hash(p, 3);
+                float n = Vn(x * 0.006f + p * 5.3f, ly * 0.05f), rings = 0.5f + 0.5f * Mathf.Sin(ly * 0.30f + 6f * n + p);
+                float streak = Vn(x * 0.02f + p * 9.1f, ly * 0.9f);
+                float k = tone * (0.84f + 0.12f * rings + 0.07f * streak);
+                c = new Color(0.74f, 0.47f, 0.23f) * k;
+                float jx = F + 120f + Hash(p, 7) * (WoodW - 2 * F - 240f);                // mối nối ngang của tấm ván p (so le giữa các tấm)
+                bool gap = ly < 2.5f || ly > PlankH - 0.5f || Mathf.Abs(x - jx) < 1.5f;
+                if (gap) c = new Color(0.20f, 0.11f, 0.05f);
+                else if (ly < 8f || Mathf.Abs(x - jx) < 5f) c *= 0.9f;                    // bóng nhẹ cạnh khe
+                else if (ly > PlankH - 6f) c *= 1.06f;
+            }
+            for (int i = 0; i < 4; i++)   // đinh tán thép ở 4 góc, có vệt sáng
+            {
+                float nx = (i & 1) == 0 ? 22f : WoodW - 22f, ny = (i & 2) == 0 ? 22f : WoodH - 22f, dn = Dist(x, y, nx, ny);
+                if (dn < 10.5f) c = dn >= 8f ? new Color(0.12f, 0.07f, 0.03f) : new Color(0.58f, 0.60f, 0.64f) * (0.75f + 0.45f * Mathf.Clamp01(1f - Dist(x, y, nx - 2.5f, ny + 2.5f) / 9f));
+            }
+            return new Color32((byte)(Mathf.Clamp01(c.r) * 255f), (byte)(Mathf.Clamp01(c.g) * 255f), (byte)(Mathf.Clamp01(c.b) * 255f), (byte)(alpha * 255f));
+        }
+
+        static float Hash(int x, int y) { unchecked { uint h = (uint)(x * 374761393 + y * 668265263); h = (h ^ (h >> 13)) * 1274126177u; return ((h ^ (h >> 16)) & 0xFFFF) / 65535f; } }
+
+        // Nhiễu giá trị 2D (nội suy mượt giữa các nút lưới ngẫu nhiên) cho vân gỗ.
+        static float Vn(float x, float y)
+        {
+            int xi = Mathf.FloorToInt(x), yi = Mathf.FloorToInt(y);
+            float fx = x - xi, fy = y - yi; fx = fx * fx * (3f - 2f * fx); fy = fy * fy * (3f - 2f * fy);
+            return Mathf.Lerp(Mathf.Lerp(Hash(xi, yi), Hash(xi + 1, yi), fx), Mathf.Lerp(Hash(xi, yi + 1), Hash(xi + 1, yi + 1), fx), fy);
+        }
 
         // Mũi tên trái / phải: chữ V dày đầu tròn.
         public static Sprite ArrowLeft => left != null ? left : left = Chevron(false);
@@ -290,9 +378,47 @@ namespace CarMatch.Game
             return t;
         }
 
-        // Cúp ghép từ khối UI: quai (vòng), thân, chân, đế, sao nhỏ. Vẽ lại hoàn toàn mỗi lần gọi (xoá con cũ).
+        // Cúp: ảnh Resources/UI/trophy.png (Microsoft Fluent Emoji 3D "Trophy", MIT, xem trophy_LICENSE.txt); chưa đạt = bản xám làm MỘT lần từ chính ảnh đó
+        // (cache static, không tạo texture mới mỗi lần gọi). Thiếu ảnh thì ghép từ khối UI như trước. Ảnh giữ tỉ lệ (preserveAspect).
+        const string TrophyImg = "TrophyImg";
+        static bool trophyTried;
+        static void LoadTrophy()
+        {
+            if (trophyTried) return;
+            trophyTried = true;
+            var png = Resources.Load<Texture2D>("UI/trophy");
+            if (png == null) return;
+            png.wrapMode = TextureWrapMode.Clamp;
+            trophyGold = Sprite.Create(png, new Rect(0, 0, png.width, png.height), new Vector2(0.5f, 0.5f), 100f);
+            var src = png.isReadable && png.format == TextureFormat.RGBA32 ? png.GetPixels32() : null;   // meta: đọc được + không nén
+            if (src == null) { trophyGray = trophyGold; return; }
+            var gray = new Texture2D(png.width, png.height, TextureFormat.RGBA32, true) { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear, hideFlags = HideFlags.HideAndDontSave };
+            for (int i = 0; i < src.Length; i++)
+            {
+                float l = (0.30f * src[i].r + 0.59f * src[i].g + 0.11f * src[i].b) * 0.62f + 22f;   // xám, tối hơn bản màu
+                src[i] = new Color32((byte)l, (byte)l, (byte)(l * 1.06f), (byte)(src[i].a * 0.85f));
+            }
+            gray.SetPixels32(src); gray.Apply(true, true);
+            trophyGray = Sprite.Create(gray, new Rect(0, 0, gray.width, gray.height), new Vector2(0.5f, 0.5f), 100f);
+        }
+
         public static void Trophy(RectTransform holder, bool gold)
         {
+            LoadTrophy();
+            if (trophyGold != null)
+            {
+                Transform t = null;
+                for (int i = holder.childCount - 1; i >= 0; i--)
+                {
+                    var c = holder.GetChild(i);
+                    if (c.name == TrophyImg) t = c; else Object.Destroy(c.gameObject);   // bỏ phần vẽ bằng khối của lần gọi cũ
+                }
+                var img = t != null ? t.GetComponent<Image>() : UiArt.NewImage(TrophyImg, holder, null, Color.white);
+                var rt = img.rectTransform;
+                rt.anchorMin = Vector2.zero; rt.anchorMax = Vector2.one; rt.offsetMin = rt.offsetMax = Vector2.zero;
+                img.sprite = gold ? trophyGold : trophyGray; img.preserveAspect = true;
+                return;
+            }
             for (int i = holder.childCount - 1; i >= 0; i--) Object.Destroy(holder.GetChild(i).gameObject);
             var body = gold ? new Color(1f, 0.8f, 0.15f) : new Color(0.42f, 0.44f, 0.5f);
             var dark = gold ? new Color(0.85f, 0.58f, 0.05f) : new Color(0.32f, 0.34f, 0.4f);

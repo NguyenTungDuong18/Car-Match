@@ -46,3 +46,6 @@ CLAUDE.md
 # Tai lieu rieng cho AI (ban do code), khong nop
 CLAUDE.local.md
 .ai/
+
+# Nhac nghe thu, tao lai bang: python Art/Audio/make_music.py --preset all
+Art/Audio/preview/

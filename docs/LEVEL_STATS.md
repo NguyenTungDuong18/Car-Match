@@ -1,6 +1,6 @@
 # Số liệu các màn chơi Car Match
 
-Xuất lúc: **2026-12-17 00:16:44**. File này và `level_stats.csv` (mở bằng Excel, UTF-8) do code sinh tự động, không sửa tay. Mọi số do `GameState`, `LevelSolver` và `GameConfig.asset` tính ra.
+Xuất lúc: **2026-12-18 00:35:29**. File này và `level_stats.csv` (mở bằng Excel, UTF-8) do code sinh tự động, không sửa tay. Mọi số do `GameState`, `LevelSolver` và `GameConfig.asset` tính ra.
 
 Xuất lại: menu **Car Match > Xuất số liệu màn** trong Unity Editor, hoặc dòng lệnh (đóng Unity trước):
 
@@ -56,7 +56,7 @@ Kết quả solver:
 
 - Giải được: **có**; chạy lại lời giải bằng `GameState` thì THẮNG.
 - Lời giải DFS (6 nước): `0-1-2-4-5-3`; đỉnh bãi của lời giải này: 3.
-- MinPeakBank = **3**, chỗ trống dư = 4, 3 sao khả thi: có (cần MinPeakBank <= 4).
+- MinPeakBank = **3**, chỗ trống dư = 4, 3 sao khả thi: có (cần MinPeakBank <= 5, vì chơi không va chạm lần nào thì tiêu chí va chạm luôn đạt).
 - Xe ra được ngay lúc đầu: 4, bị chặn: 2. Mật độ 60 %.
 - Thua khi chơi ngẫu nhiên: 0 %; chơi tham lam id nhỏ nhất: thắng.
 - Theo hướng: Up 2, Down 1, Left 1, Right 2; theo độ dài: dài 2: 6.
@@ -92,14 +92,14 @@ Kết quả solver:
 
 - Giải được: **có**; chạy lại lời giải bằng `GameState` thì THẮNG.
 - Lời giải DFS (9 nước): `0-6-2-5-4-3-8-7-1`; đỉnh bãi của lời giải này: 4.
-- MinPeakBank = **4**, chỗ trống dư = 3, 3 sao khả thi: có (cần MinPeakBank <= 4).
+- MinPeakBank = **4**, chỗ trống dư = 3, 3 sao khả thi: có (cần MinPeakBank <= 5, vì chơi không va chạm lần nào thì tiêu chí va chạm luôn đạt).
 - Xe ra được ngay lúc đầu: 5, bị chặn: 4. Mật độ 76 %.
 - Thua khi chơi ngẫu nhiên: 0 %; chơi tham lam id nhỏ nhất: thắng.
 - Theo hướng: Up 3, Down 1, Left 3, Right 2; theo độ dài: dài 2: 8, dài 3: 1.
 
 ## Màn 3: Rào chắn
 
-Lưới 5x6 (30 ô), bãi chờ 7 chỗ, 12 xe, 4 màu (Red 3, Yellow 3, Green 3, Blue 3), màn hướng dẫn: có (4 bước).
+Lưới 5x6 (30 ô), bãi chờ 7 chỗ, 12 xe, 4 màu (Red 3, Yellow 3, Green 3, Blue 3), màn hướng dẫn: có (6 bước).
 
 Bản đồ (số = id xe, mũi tên = hướng mũi xe, `#n` = rào mở sau n bộ 3, `##` = rào vĩnh viễn):
 
@@ -136,7 +136,7 @@ Kết quả solver:
 
 - Giải được: **có**; chạy lại lời giải bằng `GameState` thì THẮNG.
 - Lời giải DFS (12 nước): `2-8-4-5-9-6-10-3-11-0-1-7`; đỉnh bãi của lời giải này: 7.
-- MinPeakBank = **4**, chỗ trống dư = 3, 3 sao khả thi: có (cần MinPeakBank <= 4).
+- MinPeakBank = **4**, chỗ trống dư = 3, 3 sao khả thi: có (cần MinPeakBank <= 5, vì chơi không va chạm lần nào thì tiêu chí va chạm luôn đạt).
 - Xe ra được ngay lúc đầu: 3, bị chặn: 9. Mật độ 80 %.
 - Thua khi chơi ngẫu nhiên: 19.9 %; chơi tham lam id nhỏ nhất: thắng.
 - Theo hướng: Up 4, Down 3, Left 3, Right 2; theo độ dài: dài 2: 12.
@@ -185,7 +185,7 @@ Kết quả solver:
 
 - Giải được: **có**; chạy lại lời giải bằng `GameState` thì THẮNG.
 - Lời giải DFS (15 nước): `1-6-3-7-8-11-2-9-13-4-10-14-5-0-12`; đỉnh bãi của lời giải này: 4.
-- MinPeakBank = **4**, chỗ trống dư = 3, 3 sao khả thi: có (cần MinPeakBank <= 4).
+- MinPeakBank = **4**, chỗ trống dư = 3, 3 sao khả thi: có (cần MinPeakBank <= 5, vì chơi không va chạm lần nào thì tiêu chí va chạm luôn đạt).
 - Xe ra được ngay lúc đầu: 5, bị chặn: 10. Mật độ 86.11 %.
 - Thua khi chơi ngẫu nhiên: 47.5 %; chơi tham lam id nhỏ nhất: thắng.
 - Theo hướng: Up 5, Down 4, Left 3, Right 3; theo độ dài: dài 2: 14, dài 3: 1.
@@ -238,20 +238,20 @@ Kết quả solver:
 
 - Giải được: **có**; chạy lại lời giải bằng `GameState` thì THẮNG.
 - Lời giải DFS (18 nước): `4-0-6-14-8-5-11-12-9-16-17-15-2-3-1-7-13-10`; đỉnh bãi của lời giải này: 7.
-- MinPeakBank = **4**, chỗ trống dư = 3, 3 sao khả thi: có (cần MinPeakBank <= 4).
+- MinPeakBank = **4**, chỗ trống dư = 3, 3 sao khả thi: có (cần MinPeakBank <= 5, vì chơi không va chạm lần nào thì tiêu chí va chạm luôn đạt).
 - Xe ra được ngay lúc đầu: 5, bị chặn: 13. Mật độ 88.1 %.
 - Thua khi chơi ngẫu nhiên: 79 %; chơi tham lam id nhỏ nhất: thua.
 - Theo hướng: Up 3, Down 6, Left 4, Right 5; theo độ dài: dài 2: 17, dài 3: 1.
 
 ## Công thức sao
 
-`RunStats.Stars(star3Bank, star3Blocked, star2Bank)` (`Assets/Scripts/Core/Achievements.cs`), ngưỡng lấy từ `GameConfig`: `star3MaxBank` = 4, `star3MaxBlocked` = 2, `star2MaxBank` = 5.
+`RunStats.Stars(maxBank, maxBlocked)` (`Assets/Scripts/Core/Achievements.cs`): mỗi sao một tiêu chí, số sao = 1 + số tiêu chí đạt. Ngưỡng mặc định lấy từ `GameConfig`: `starMaxBank` = 5, `starMaxBlocked` = 2; mỗi màn có thể ghi đè bằng `starMaxBank` / `starMaxBlocked` trong JSON (-1 hoặc thiếu = dùng mặc định).
 
-| Sao | Điều kiện |
+| Sao | Tiêu chí |
 |---|---|
-| 3 | bãi chờ đông nhất (`MaxBank`) <= 4 VÀ số lần chạm xe bị chặn (`BlockedTaps`) <= 2 |
-| 2 | `MaxBank` <= 5 (không đủ điều kiện 3 sao) |
-| 1 | còn lại (thắng là có ít nhất 1 sao) |
+| 1 | thắng màn |
+| 2 | bãi chờ đông nhất (`MaxBank`) <= 5 xe |
+| 3 | số lần chạm vào xe bị chặn / va chạm (`BlockedTaps`) <= 2 lần |
 
 `MaxBank` tính cả xe thứ 3 vừa vào trước khi bộ 3 bị xoá, cùng cách tính với `MinPeakBank`, nên cột "Sao tối đa" ở bảng tổng quan = sao cao nhất mà người chơi hoàn hảo (không chạm xe bị chặn) đạt được.
 
@@ -360,7 +360,7 @@ Kết quả solver:
 | `cameraFov` | 32 | Góc mở camera dọc (độ). Nhỏ = gần kiểu chiếu song song. |
 | `cameraPadding` | 0.5 | Lề thêm quanh bàn + bãi chờ khi tự căn camera (đơn vị thế giới). |
 | `hudReserve` | 150 | Chiều cao vùng HUD phía trên (đơn vị Canvas 1080x1920) camera chừa lại. |
-| `tutorialReserve` | 180 | Chừa thêm chỗ cho hộp hướng dẫn nhỏ phía trên (chỉ màn isTutorial); hộp cao 150, bắt đầu cách mép trên 158. |
+| `tutorialReserve` | 230 | Chừa thêm chỗ cho hộp hướng dẫn nhỏ phía trên (chỉ màn isTutorial); hộp cao 150, bắt đầu cách mép trên 158; thêm chỗ cho huy hiệu rào phía trên bàn. |
 | `bottomReserve` | 40 | Chừa lề dưới (đơn vị Canvas). |
 | `shadowDistance` | 30 | Khoảng cách đổ bóng (nhỏ = bóng nét hơn). |
 
@@ -422,9 +422,8 @@ Kết quả solver:
 | `praiseDuration` | 1.2 | Thời gian chữ khen bật lên rồi bay lên mờ dần (giây). |
 | `praiseFontSize` | 96 | Cỡ chữ khen (đơn vị Canvas). |
 | `praiseRise` | 170 | Chữ khen bay lên bao nhiêu (đơn vị Canvas). |
-| `star3MaxBank` | 4 | Tính sao: 3 sao nếu bãi chờ đông nhất <= số này VÀ số lần chạm xe bị chặn <= star3MaxBlocked. |
-| `star3MaxBlocked` | 2 | Tính sao: số lần chạm xe bị chặn tối đa để được 3 sao. |
-| `star2MaxBank` | 5 | Tính sao: 2 sao nếu bãi chờ đông nhất <= số này (còn lại 1 sao). |
+| `starMaxBank` | 5 | Sao 2: bãi chờ đông nhất không quá số xe này (mặc định cho mọi màn; JSON starMaxBank ghi đè theo màn). |
+| `starMaxBlocked` | 2 | Sao 3: số lần chạm vào xe bị chặn (va chạm) không quá số này (mặc định cho mọi màn; JSON starMaxBlocked ghi đè theo màn). Sao 1 = thắng màn. |
 | `starPopInterval` | 0.35 | Khoảng cách giữa 2 ngôi sao hiện lần lượt trên bảng thắng (giây). |
 | `starPopDuration` | 0.45 | Thời gian một ngôi sao nảy vào (giây). |
 | `confettiPerSide` | 45 | Số mảnh pháo giấy bắn ra từ MỖI góc khi thắng. |
